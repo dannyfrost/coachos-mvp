@@ -1,10 +1,8 @@
-export type ThemePref = 'system' | 'light' | 'dark';
+export type ThemePref = 'light' | 'dark';
 
 export const THEME_PREF_KEY = 'coachos.themePref';
 
-export function resolveScheme(
-  pref: ThemePref,
-  osScheme: 'light' | 'dark' | null | undefined
-): 'light' | 'dark' {
-  return pref === 'system' ? osScheme ?? 'light' : pref;
+// Pref is the scheme directly now ("Mid Light" / "Midnight"); no OS-follow.
+export function resolveScheme(pref: ThemePref): 'light' | 'dark' {
+  return pref;
 }

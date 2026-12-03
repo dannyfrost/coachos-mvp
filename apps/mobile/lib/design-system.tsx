@@ -7,7 +7,6 @@ import {
   TextStyle,
   StyleProp,
   Platform,
-  useColorScheme,
   AccessibilityInfo,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
@@ -155,7 +154,7 @@ export const T = lightTheme;
  */
 export function useTheme(): Theme {
   const { pref } = useContext(ThemeContext);
-  const scheme = resolveScheme(pref, useColorScheme());
+  const scheme = resolveScheme(pref);
   const [reduceTransparency, setReduceTransparency] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
 

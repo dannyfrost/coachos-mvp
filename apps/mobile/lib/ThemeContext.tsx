@@ -4,17 +4,17 @@ import { THEME_PREF_KEY, ThemePref } from './themePreference';
 
 type Ctx = { pref: ThemePref; setPref: (p: ThemePref) => void };
 
-// Default (no provider mounted) = follow OS.
-export const ThemeContext = createContext<Ctx>({ pref: 'system', setPref: () => {} });
+// Default = Midnight (dark). No OS-follow option anymore.
+export const ThemeContext = createContext<Ctx>({ pref: 'dark', setPref: () => {} });
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [pref, setPrefState] = useState<ThemePref>('system');
+  const [pref, setPrefState] = useState<ThemePref>('dark');
 
   useEffect(() => {
     let alive = true;
     AsyncStorage.getItem(THEME_PREF_KEY)
       .then((v) => {
-        if (alive && (v === 'light' || v === 'dark' || v === 'system')) setPrefState(v);
+        if (alive && (v === 'light' || v === 'dark')) setPrefState(v);
       })
       .catch(() => {});
     return () => {

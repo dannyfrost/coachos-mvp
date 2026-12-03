@@ -12,7 +12,6 @@ import { ChartColumn, House, Settings, Utensils } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Theme, useTheme, fontFamily, translucentCardShadow, GlassSurface } from '../../lib/design-system';
 import { selection } from '../../lib/haptics';
-import { ThemeProvider } from '../../lib/ThemeContext';
 
 type CustomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -185,12 +184,9 @@ function CustomTabBar({
   );
 }
 
+// ThemeProvider now lives at the root layout, wrapping the whole app.
 export default function ClientLayout() {
-  return (
-    <ThemeProvider>
-      <ClientTabs />
-    </ThemeProvider>
-  );
+  return <ClientTabs />;
 }
 
 function ClientTabs() {

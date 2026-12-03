@@ -41,7 +41,6 @@ type SubRow = {
 };
 
 const THEME_OPTIONS: { value: ThemePref; label: string }[] = [
-  { value: 'system', label: 'System' },
   { value: 'light', label: 'Mid Light' },
   { value: 'dark', label: 'Midnight' },
 ];
