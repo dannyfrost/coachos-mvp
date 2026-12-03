@@ -119,9 +119,11 @@ export function Shell({
     if (typeof count === 'number') setUnread(count)
   }, [coachId])
 
-  // Recount on navigation (catches reads performed in a conversation).
+  // Recount on navigation, and when a conversation reports that it marked messages read.
   useEffect(() => {
     refreshUnread()
+    window.addEventListener('messages-read', refreshUnread)
+    return () => window.removeEventListener('messages-read', refreshUnread)
   }, [pathname, refreshUnread])
 
   // Realtime: a new message addressed to this coach bumps the badge + toasts.

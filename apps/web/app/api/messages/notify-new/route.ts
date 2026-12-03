@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import webpush from 'web-push'
+import * as webpush from 'web-push'
 import { createServiceRoleClient } from '@coaching/supabase/server'
 import { sendNewMessageEmail } from '../../../../lib/email/send-new-message-email'
 

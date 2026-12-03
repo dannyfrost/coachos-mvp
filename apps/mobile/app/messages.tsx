@@ -220,9 +220,11 @@ export default function MessagesScreen() {
     if (unread.length === 0) return;
 
     const supabase = createMobileSupabaseClient();
-    unread.forEach((m) => {
+    // A Supabase call is only sent once it is awaited or `then`ed.
+    unread.forEach(async (m) => {
       markedRef.current.add(m.id);
-      supabase.rpc('mark_message_read', { p_message_id: m.id });
+      const { error } = await supabase.rpc('mark_message_read', { p_message_id: m.id });
+      if (error) markedRef.current.delete(m.id);
     });
   }, [messages, userId]);
 

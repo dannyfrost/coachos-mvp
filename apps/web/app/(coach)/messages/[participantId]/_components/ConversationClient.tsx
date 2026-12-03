@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { ArrowLeft, Paperclip } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@coaching/supabase/browser'
 import { T, font, Btn } from '../../../../../lib/design-system'
@@ -66,6 +67,7 @@ export default function ConversationClient({
   currentUserId: string
   initialMessages: MessageRow[]
 }) {
+  const router = useRouter()
   const [messages, setMessages] = useState(initialMessages)
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
@@ -94,11 +96,18 @@ export default function ConversationClient({
     const unread = messages.filter(m => m.recipient_id === currentUserId && !m.read_at && !markedRef.current.has(m.id))
     if (unread.length === 0) return
     const supabase = createSupabaseBrowserClient()
-    unread.forEach(m => {
-      markedRef.current.add(m.id)
-      supabase.rpc('mark_message_read', { p_message_id: m.id })
+    // A Supabase call is only sent once it is awaited or `then`ed.
+    Promise.all(
+      unread.map(async m => {
+        markedRef.current.add(m.id)
+        const { error: markError } = await supabase.rpc('mark_message_read', { p_message_id: m.id })
+        if (markError) markedRef.current.delete(m.id)
+      }),
+    ).then(() => {
+      window.dispatchEvent(new Event('messages-read')) // the Shell recounts its badge
+      router.refresh() // drops the cached unread counts on other pages
     })
-  }, [messages, currentUserId])
+  }, [messages, currentUserId, router])
 
   async function handleSend(e: React.FormEvent) {
     e.preventDefault()
