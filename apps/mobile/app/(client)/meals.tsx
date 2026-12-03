@@ -33,7 +33,7 @@ import {
 } from '../../lib/design-system';
 import { notify } from '../../lib/haptics';
 import CompletionRing from '../../components/CompletionRing';
-import { DEFAULT_PLAN_SLOTS, completionCount, rowSlot, slotKey } from '../../lib/mealSlots';
+import { DEFAULT_PLAN_SLOTS, PlanSlot, completionCount, parsePlanSlots, rowSlot, slotKey } from '../../lib/mealSlots';
 import { useMealReminders } from '../../lib/useMealReminders';
 import {
   MealType,
@@ -69,10 +69,8 @@ type MealCardState = {
   dirty: boolean;
 };
 
-// Plan slots (breakfast/lunch/dinner + two snacks). Cards are keyed by
+// Plan slots (from the active plan's content.mealSlots, else the default). Cards are keyed by
 // slotKey(meal_type, slot), never meal_type alone, so the snacks stay distinct.
-const SLOTS = DEFAULT_PLAN_SLOTS;
-const SLOT_BY_KEY = Object.fromEntries(SLOTS.map((x) => [x.key, x]));
 const emptyCard = (): MealCardState => ({
   description: '',
   savedDescription: '',
@@ -95,10 +93,11 @@ export default function MealsScreen() {
   const [userId, setUserId] = useState<string | null>(null);
   const [coachId, setCoachId] = useState<string | null>(null);
   const [planMealBudget, setPlanMealBudget] = useState<PlanMealBudget | null>(null);
+  const [slots, setSlots] = useState<PlanSlot[]>(DEFAULT_PLAN_SLOTS);
   const [session, setSession] = useState<{ access_token: string } | null>(null);
 
   const [cards, setCards] = useState<Record<string, MealCardState>>(() =>
-    Object.fromEntries(SLOTS.map((x) => [x.key, emptyCard()]))
+    Object.fromEntries(DEFAULT_PLAN_SLOTS.map((x) => [x.key, emptyCard()]))
   );
   const [planFile, setPlanFile] = useState<PlanFile | null>(null);
   const [planUrl, setPlanUrl] = useState<string | null>(null);
@@ -107,13 +106,12 @@ export default function MealsScreen() {
 
   const [focusedField, setFocusedField] = useState<string | null>(null);
 
-  const successAnimRefs = useRef<Record<string, Animated.Value>>(
-    Object.fromEntries(SLOTS.map((x) => [x.key, new Animated.Value(0)]))
-  );
+  const successAnimRefs = useRef<Record<string, Animated.Value>>({});
+  const animFor = (k: string) => (successAnimRefs.current[k] ??= new Animated.Value(0));
 
   const playSuccessAnim = (type: string) => {
     notify(); // success haptic paired with the "Saved ✓" confirmation
-    const anim = successAnimRefs.current[type];
+    const anim = animFor(type);
     anim.setValue(0);
     Animated.sequence([
       Animated.timing(anim, { toValue: 1, duration: 200, useNativeDriver: true }),
@@ -175,6 +173,13 @@ export default function MealsScreen() {
 
       const mealPlan = mealPlanResult.data?.plans as { content: unknown } | null | undefined;
       setPlanMealBudget(parsePlanMealBudget(mealPlan?.content));
+      const activeSlots = parsePlanSlots(mealPlan?.content) ?? DEFAULT_PLAN_SLOTS;
+      setSlots(activeSlots);
+      setCards((prev) => {
+        const next = { ...prev };
+        for (const x of activeSlots) next[x.key] ??= emptyCard();
+        return next;
+      });
 
       // Coach's plan file: same signed-URL flow as report.tsx handleOpenPlan.
       const file = (mealPlan?.content as { file?: { path?: string; content_type?: string; filename?: string } } | null | undefined)?.file;
@@ -238,7 +243,7 @@ export default function MealsScreen() {
 
   // Reminders follow server-confirmed logged slots; wait for first load.
   useMealReminders(
-    loading || fetchError ? null : SLOTS.filter((x) => !!cards[x.key].existingPhotoKey).map((x) => x.key)
+    loading || fetchError ? null : slots.filter((x) => !!cards[x.key]?.existingPhotoKey).map((x) => x.key)
   );
 
   const [refreshing, setRefreshing] = useState(false);
@@ -280,8 +285,8 @@ export default function MealsScreen() {
 
   const handleSaveMeal = async (type: string) => {
     const card = cards[type];
-    const def = SLOT_BY_KEY[type];
-    if (!userId || !coachId || !session) return;
+    const def = slots.find((x) => x.key === type);
+    if (!userId || !coachId || !session || !def) return;
 
     if (card.description.length > 1000) {
       setCards((prev) => ({
@@ -425,7 +430,7 @@ export default function MealsScreen() {
   // `mealEntries` state, so the two screens' kcal-left numbers agree.
   // parked: calorie tracker — future home-ring swipe widget (logic kept; not rendered)
   const loggedMealTypes: MealType[] = (['breakfast', 'lunch', 'dinner', 'snack'] as MealType[]).filter(
-    (t) => SLOTS.some((x) => x.meal_type === t && cards[x.key].savedDescription.trim().length > 0)
+    (t) => slots.some((x) => x.meal_type === t && (cards[x.key]?.savedDescription ?? '').trim().length > 0)
   );
   const effectiveMealCap = mealCap(planMealBudget);
   const effectiveMealKcalMap = mealKcalMap(planMealBudget);
@@ -434,8 +439,8 @@ export default function MealsScreen() {
   void effectiveMealCap;
 
   const { done: loggedCount, total: slotTotal } = completionCount(
-    SLOTS,
-    SLOTS.map((x) => ({ meal_type: x.meal_type, slot: x.slot, photo_key: cards[x.key].existingPhotoKey }))
+    slots,
+    slots.map((x) => ({ meal_type: x.meal_type, slot: x.slot, photo_key: cards[x.key]?.existingPhotoKey }))
   );
   const isImagePlan = !!planFile?.contentType?.startsWith('image/');
 
@@ -526,8 +531,8 @@ export default function MealsScreen() {
               </TouchableOpacity>
             </Modal>
 
-            {SLOTS.map(({ key: type, label }) => {
-            const card = cards[type];
+            {slots.map(({ key: type, label }) => {
+            const card = cards[type] ?? emptyCard();
             const hasSavedDescription = card.description.trim().length > 0;
             const isFocused = focusedField === type;
             const showMutedTint = hasSavedDescription && !isFocused;
@@ -629,7 +634,7 @@ export default function MealsScreen() {
                   <Animated.Text
                     style={[
                       styles.successText,
-                      { opacity: successAnimRefs.current[type] },
+                      { opacity: animFor(type) },
                     ]}
                   >
                     Saved ✓

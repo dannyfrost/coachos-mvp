@@ -31,3 +31,28 @@ export function completionCount(slots: PlanSlot[], rows: EntryRow[]) {
   );
   return { done: slots.filter((s) => withPhoto.has(s.key)).length, total: slots.length };
 }
+
+const MEAL_TYPES: readonly string[] = ['breakfast', 'lunch', 'dinner', 'snack'];
+
+/**
+ * Validated per-client slots from `plans.content.mealSlots`, or null when
+ * missing/empty/all-invalid (caller falls back to DEFAULT_PLAN_SLOTS).
+ * Invalid items are dropped; (meal_type, slot) duplicates keep the first.
+ */
+export function parsePlanSlots(content: unknown): PlanSlot[] | null {
+  const raw = (content as { mealSlots?: unknown } | null | undefined)?.mealSlots;
+  if (!Array.isArray(raw)) return null;
+  const seen = new Set<string>();
+  const out: PlanSlot[] = [];
+  for (const it of raw) {
+    const { meal_type, slot, label } = (it ?? {}) as Record<string, unknown>;
+    if (typeof meal_type !== 'string' || !MEAL_TYPES.includes(meal_type)) continue;
+    if (typeof slot !== 'number' || !Number.isInteger(slot) || slot < 1) continue;
+    if (typeof label !== 'string' || !label.trim()) continue;
+    const key = slotKey(meal_type, slot);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ key, meal_type: meal_type as MealType, slot, label });
+  }
+  return out.length ? out : null;
+}
