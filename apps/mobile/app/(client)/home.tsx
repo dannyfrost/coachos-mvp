@@ -419,7 +419,7 @@ export default function HomeScreen() {
           .single(),
         supabase
           .from('meal_entries')
-          .select('id, meal_type, description, photo_key')
+          .select('id, meal_type, slot, description, photo_key')
           .eq('client_id', uid)
           .eq('log_date', todayISO),
         supabase
@@ -521,6 +521,9 @@ export default function HomeScreen() {
         };
         for (const row of mealsResult.data) {
           const mType = row.meal_type as MealType;
+          // Slot-aware: home logs slot 1 only (Meals tab owns slot 2), so a
+          // second snack row must not overwrite slot 1. Null slot = legacy 1.
+          if ((row.slot ?? 1) !== 1) continue;
           if (loadedMap[mType]) {
             loadedMap[mType] = {
               description: row.description ?? '',

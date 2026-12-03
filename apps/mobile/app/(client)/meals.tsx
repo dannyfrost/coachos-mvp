@@ -12,6 +12,8 @@ import {
   StyleSheet,
   Image,
   Animated,
+  Modal,
+  Linking,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
@@ -30,8 +32,9 @@ import {
   TAB_BAR_CLEARANCE,
 } from '../../lib/design-system';
 import { notify } from '../../lib/haptics';
+import CompletionRing from '../../components/CompletionRing';
+import { DEFAULT_PLAN_SLOTS, completionCount, rowSlot, slotKey } from '../../lib/mealSlots';
 import {
-  MEAL_TYPE_ORDER,
   MealType,
   PlanMealBudget,
   computeKcalLeft,
@@ -65,7 +68,23 @@ type MealCardState = {
   dirty: boolean;
 };
 
-const MEAL_TYPES = MEAL_TYPE_ORDER;
+// Plan slots (breakfast/lunch/dinner + two snacks). Cards are keyed by
+// slotKey(meal_type, slot), never meal_type alone, so the snacks stay distinct.
+const SLOTS = DEFAULT_PLAN_SLOTS;
+const SLOT_BY_KEY = Object.fromEntries(SLOTS.map((x) => [x.key, x]));
+const emptyCard = (): MealCardState => ({
+  description: '',
+  savedDescription: '',
+  photoUri: null,
+  photoKey: null,
+  existingPhotoKey: null,
+  saving: false,
+  error: null,
+  success: false,
+  dirty: false,
+});
+
+type PlanFile = { planId: string; contentType: string | null; filename: string | null };
 
 export default function MealsScreen() {
   const T = useTheme();
@@ -77,63 +96,21 @@ export default function MealsScreen() {
   const [planMealBudget, setPlanMealBudget] = useState<PlanMealBudget | null>(null);
   const [session, setSession] = useState<{ access_token: string } | null>(null);
 
-  const [cards, setCards] = useState<Record<MealType, MealCardState>>({
-    breakfast: {
-      description: '',
-      savedDescription: '',
-      photoUri: null,
-      photoKey: null,
-      existingPhotoKey: null,
-      saving: false,
-      error: null,
-      success: false,
-      dirty: false,
-    },
-    lunch: {
-      description: '',
-      savedDescription: '',
-      photoUri: null,
-      photoKey: null,
-      existingPhotoKey: null,
-      saving: false,
-      error: null,
-      success: false,
-      dirty: false,
-    },
-    dinner: {
-      description: '',
-      savedDescription: '',
-      photoUri: null,
-      photoKey: null,
-      existingPhotoKey: null,
-      saving: false,
-      error: null,
-      success: false,
-      dirty: false,
-    },
-    snack: {
-      description: '',
-      savedDescription: '',
-      photoUri: null,
-      photoKey: null,
-      existingPhotoKey: null,
-      saving: false,
-      error: null,
-      success: false,
-      dirty: false,
-    },
-  });
+  const [cards, setCards] = useState<Record<string, MealCardState>>(() =>
+    Object.fromEntries(SLOTS.map((x) => [x.key, emptyCard()]))
+  );
+  const [planFile, setPlanFile] = useState<PlanFile | null>(null);
+  const [planUrl, setPlanUrl] = useState<string | null>(null);
+  const [planError, setPlanError] = useState<string | null>(null);
+  const [planFull, setPlanFull] = useState(false);
 
-  const [focusedField, setFocusedField] = useState<MealType | null>(null);
+  const [focusedField, setFocusedField] = useState<string | null>(null);
 
-  const successAnimRefs = useRef<Record<MealType, Animated.Value>>({
-    breakfast: new Animated.Value(0),
-    lunch: new Animated.Value(0),
-    dinner: new Animated.Value(0),
-    snack: new Animated.Value(0),
-  });
+  const successAnimRefs = useRef<Record<string, Animated.Value>>(
+    Object.fromEntries(SLOTS.map((x) => [x.key, new Animated.Value(0)]))
+  );
 
-  const playSuccessAnim = (type: MealType) => {
+  const playSuccessAnim = (type: string) => {
     notify(); // success haptic paired with the "Saved ✓" confirmation
     const anim = successAnimRefs.current[type];
     anim.setValue(0);
@@ -168,7 +145,7 @@ export default function MealsScreen() {
       const [mealsResult, clientResult, mealPlanResult] = await Promise.all([
         supabase
           .from('meal_entries')
-          .select('id, meal_type, description, photo_key')
+          .select('id, meal_type, slot, description, photo_key')
           .eq('client_id', uid)
           .eq('log_date', todayISO),
         supabase
@@ -178,7 +155,7 @@ export default function MealsScreen() {
           .single(),
         supabase
           .from('plan_assignments')
-          .select('assigned_at, plans!plan_assignments_plan_id_fkey(content)')
+          .select('assigned_at, plan_id, plans!plan_assignments_plan_id_fkey(content)')
           .eq('client_id', uid)
           .eq('plan_type', 'meal')
           .eq('status', 'active')
@@ -198,11 +175,39 @@ export default function MealsScreen() {
       const mealPlan = mealPlanResult.data?.plans as { content: unknown } | null | undefined;
       setPlanMealBudget(parsePlanMealBudget(mealPlan?.content));
 
+      // Coach's plan file: same signed-URL flow as report.tsx handleOpenPlan.
+      const file = (mealPlan?.content as { file?: { path?: string; content_type?: string; filename?: string } } | null | undefined)?.file;
+      const planId = mealPlanResult.data?.plan_id as string | undefined;
+      if (planId && file?.path) {
+        setPlanFile({ planId, contentType: file.content_type ?? null, filename: file.filename ?? null });
+        try {
+          const res = await fetch(`${API_BASE}/api/plans/download-url`, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${sess.access_token}`,
+            },
+            body: JSON.stringify({ plan_id: planId }),
+          });
+          const body = res.ok ? ((await res.json()) as { signed_url?: string }) : null;
+          setPlanUrl(body?.signed_url ?? null);
+          setPlanError(body?.signed_url ? null : 'Could not load your plan. Pull to retry.');
+        } catch {
+          setPlanUrl(null);
+          setPlanError('Could not load your plan. Pull to retry.');
+        }
+      } else {
+        setPlanFile(null);
+        setPlanUrl(null);
+        setPlanError(null);
+      }
+
       if (mealsResult.data) {
         setCards((prev) => {
           const updated = { ...prev };
           for (const row of mealsResult.data) {
-            const mType = row.meal_type as MealType;
+            // Slot-aware: key by (meal_type, slot); null slot = legacy slot 1.
+            const mType = slotKey(row.meal_type, rowSlot(row));
             if (updated[mType]) {
               const isDirty = updated[mType].dirty;
               updated[mType] = {
@@ -246,7 +251,7 @@ export default function MealsScreen() {
     }, [loadData])
   );
 
-  const handlePickPhoto = async (type: MealType) => {
+  const handlePickPhoto = async (type: string) => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
       allowsEditing: true,
@@ -267,8 +272,9 @@ export default function MealsScreen() {
     }
   };
 
-  const handleSaveMeal = async (type: MealType) => {
+  const handleSaveMeal = async (type: string) => {
     const card = cards[type];
+    const def = SLOT_BY_KEY[type];
     if (!userId || !coachId || !session) return;
 
     if (card.description.length > 1000) {
@@ -297,7 +303,7 @@ export default function MealsScreen() {
 
         const imageBlob = await fetch(card.photoUri).then((r) => r.blob());
         const size = imageBlob.size;
-        const filename = `${Date.now()}_${type}.${ext}`;
+        const filename = `${Date.now()}_${type.replace(':', '_')}.${ext}`;
         const path = `${coachId}/${userId}/${filename}`;
 
         const urlRes = await fetch(`${API_BASE}/api/storage/signed-upload-url`, {
@@ -355,8 +361,8 @@ export default function MealsScreen() {
             client_id: userId,
             coach_id: coachId,
             log_date: todayISO,
-            meal_type: type,
-            slot: 1,
+            meal_type: def.meal_type,
+            slot: def.slot,
             description: card.description.trim() || null,
             photo_key: finalPhotoKey,
           },
@@ -411,12 +417,21 @@ export default function MealsScreen() {
   // persists, not on every keystroke. Home's `loggedMealTypes` derivation
   // (home.tsx) uses the equivalent `savedDescription` marker on its own
   // `mealEntries` state, so the two screens' kcal-left numbers agree.
-  const loggedMealTypes: MealType[] = (Object.keys(cards) as MealType[]).filter(
-    (t) => cards[t].savedDescription.trim().length > 0
+  // parked: calorie tracker — future home-ring swipe widget (logic kept; not rendered)
+  const loggedMealTypes: MealType[] = (['breakfast', 'lunch', 'dinner', 'snack'] as MealType[]).filter(
+    (t) => SLOTS.some((x) => x.meal_type === t && cards[x.key].savedDescription.trim().length > 0)
   );
   const effectiveMealCap = mealCap(planMealBudget);
   const effectiveMealKcalMap = mealKcalMap(planMealBudget);
   const kcalLeft = computeKcalLeft(loggedMealTypes, effectiveMealCap, effectiveMealKcalMap);
+  void kcalLeft;
+  void effectiveMealCap;
+
+  const { done: loggedCount, total: slotTotal } = completionCount(
+    SLOTS,
+    SLOTS.map((x) => ({ meal_type: x.meal_type, slot: x.slot, photo_key: cards[x.key].existingPhotoKey }))
+  );
+  const isImagePlan = !!planFile?.contentType?.startsWith('image/');
 
   return (
     <View style={{ flex: 1, backgroundColor: T.screenBg }}>
@@ -455,6 +470,7 @@ export default function MealsScreen() {
           />
         ) : (
           <>
+            {/* parked: calorie tracker — future home-ring swipe widget
             <Card style={styles.limitCard}>
               <SectionLabel>TODAY'S MEAL LIMIT</SectionLabel>
               <View style={styles.mealHeroRow}>
@@ -462,21 +478,49 @@ export default function MealsScreen() {
                 <Text style={styles.mealHeroUnit}>kcal left</Text>
               </View>
               <View style={styles.mealHeroBarTrack}>
-                <View
-                  style={[
-                    styles.mealHeroBarFill,
-                    {
-                      width: `${Math.max(
-                        0,
-                        Math.min(100, (kcalLeft / effectiveMealCap) * 100)
-                      )}%`,
-                    },
-                  ]}
-                />
+                <View style={[styles.mealHeroBarFill, { width: `${Math.max(0, Math.min(100, (kcalLeft / effectiveMealCap) * 100))}%` }]} />
+              </View>
+            </Card>
+            */}
+
+            <Card style={styles.limitCard}>
+              <View style={styles.trackerRow}>
+                <CompletionRing done={loggedCount} total={slotTotal} size={72} />
+                <View style={{ flex: 1 }}>
+                  <SectionLabel>TODAY'S MEALS</SectionLabel>
+                  <Text style={styles.mealHeroNumber}>
+                    {loggedCount} of {slotTotal} logged
+                  </Text>
+                </View>
               </View>
             </Card>
 
-            {MEAL_TYPES.map(({ type, label }) => {
+            {planError && <Text style={styles.errorText}>{planError}</Text>}
+            {planFile && planUrl && (
+              <Card style={styles.limitCard}>
+                <SectionLabel>YOUR MEAL PLAN</SectionLabel>
+                {isImagePlan ? (
+                  <TouchableOpacity
+                    onPress={() => setPlanFull(true)}
+                    accessibilityRole="button"
+                    accessibilityLabel="View meal plan full screen"
+                  >
+                    <Image source={{ uri: planUrl }} style={styles.planImage} resizeMode="contain" />
+                  </TouchableOpacity>
+                ) : (
+                  <Btn variant="primary" small onPress={() => Linking.openURL(planUrl)}>
+                    Open PDF
+                  </Btn>
+                )}
+              </Card>
+            )}
+            <Modal visible={planFull} transparent animationType="fade" onRequestClose={() => setPlanFull(false)}>
+              <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setPlanFull(false)}>
+                {planUrl && <Image source={{ uri: planUrl }} style={styles.overlayImage} resizeMode="contain" />}
+              </TouchableOpacity>
+            </Modal>
+
+            {SLOTS.map(({ key: type, label }) => {
             const card = cards[type];
             const hasSavedDescription = card.description.trim().length > 0;
             const isFocused = focusedField === type;
@@ -487,7 +531,8 @@ export default function MealsScreen() {
               <Card key={type} style={styles.mealCard}>
                 <View style={styles.mealTitleRow}>
                   <Text style={styles.mealTitle}>{label}</Text>
-                  <Text style={styles.mealKcalBudget}>{effectiveMealKcalMap[type]} kcal</Text>
+                  {/* parked: calorie tracker — future home-ring swipe widget
+                  <Text style={styles.mealKcalBudget}>{effectiveMealKcalMap[type]} kcal</Text> */}
                 </View>
 
                 <FieldLabel>Description</FieldLabel>
@@ -662,6 +707,26 @@ const makeStyles = (T: Theme) =>
     height: '100%',
     borderRadius: 3,
     backgroundColor: T.primary,
+  },
+  trackerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  planImage: {
+    width: '100%',
+    height: 220,
+    marginTop: 8,
+    borderRadius: 8,
+  },
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.92)',
+    justifyContent: 'center',
+  },
+  overlayImage: {
+    width: '100%',
+    height: '90%',
   },
   mealCard: {
     marginBottom: 18,
