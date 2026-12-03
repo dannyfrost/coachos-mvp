@@ -12,6 +12,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Theme, useTheme, fontFamily, translucentCardShadow, GlassSurface } from '../../lib/design-system';
 import { selection } from '../../lib/haptics';
+import { ThemeProvider } from '../../lib/ThemeContext';
 
 type CustomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
@@ -185,6 +186,14 @@ function CustomTabBar({
 }
 
 export default function ClientLayout() {
+  return (
+    <ThemeProvider>
+      <ClientTabs />
+    </ThemeProvider>
+  );
+}
+
+function ClientTabs() {
   const T = useTheme();
   return (
     <Tabs

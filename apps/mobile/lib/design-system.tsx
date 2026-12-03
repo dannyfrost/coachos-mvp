@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -13,6 +13,8 @@ import {
 } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
+import { ThemeContext } from './ThemeContext';
+import { resolveScheme } from './themePreference';
 
 // ─────────────────────────────────────────────────────────────────────────
 // Theme tokens
@@ -71,72 +73,74 @@ export type Theme = ThemeTokens & {
 };
 
 export const lightTheme: ThemeTokens = {
-  primary: '#00488d',
-  primaryMid: '#005fb8',
-  primaryLight: '#e8f1fb',
-  onPrimary: '#ffffff', // on #00488d → 8.6:1
-  surface: '#f7f9fb',
-  surfaceLow: '#f2f4f6',
-  surfaceHigh: '#eceef1',
+  // "Mid Light"
+  primary: '#1f6fd0',
+  primaryMid: '#2f80e0',
+  primaryLight: '#e1ecfb',
+  onPrimary: '#ffffff',
+  surface: '#f6f9fd',
+  surfaceLow: '#eaf0f9',
+  surfaceHigh: '#dfe8f4',
   white: '#ffffff',
-  onSurface: '#191c1e', // on surface → 15:1
-  onSurfaceVar: '#424752', // on surface → 9:1
-  muted: '#6b7280', // bumped from #9ca3af (2.6:1, failed) → on white 4.8:1
-  border: 'rgba(25,28,30,0.07)',
-  success: '#065f46',
-  successBg: '#d1fae5',
-  successMid: '#10b981',
-  amber: '#92400e',
-  amberBg: '#fef3c7',
-  amberMid: '#f59e0b',
-  red: '#991b1b',
-  redBg: '#fde8e8',
-  redMid: '#ef4444',
-  blue: '#1e40af',
-  blueBg: '#dbeafe',
-  screenBg: '#fdf6ee', // peach base
-  washColors: ['#fdf1e4', '#e8f1fb'], // peach → blue sky
+  onSurface: '#132033',
+  onSurfaceVar: '#3f5068',
+  muted: '#5c6b82',
+  border: 'rgba(20,40,70,0.10)',
+  success: '#0f7a52',
+  successBg: '#d6f1e5',
+  successMid: '#17a572',
+  amber: '#9a5a00',
+  amberBg: '#fbecc9',
+  amberMid: '#e0951a',
+  red: '#d14b43',
+  redBg: '#fbe1df',
+  redMid: '#e5645c',
+  blue: '#1a5fb4',
+  blueBg: '#dce9fa',
+  screenBg: '#eef3fb',
+  washColors: ['#eef3fb', '#e3ecf8'],
   cardFill: 'rgba(255,255,255,0.72)',
-  cardBorder: 'rgba(255,255,255,0.5)',
-  inputBg: '#f2f4f6',
+  cardBorder: 'rgba(20,40,70,0.10)',
+  inputBg: '#eaf0f9',
   glassFill: 'rgba(255,255,255,0.72)',
-  glassBorder: 'rgba(255,255,255,0.55)',
-  glassSolid: '#f4f7fa',
+  glassBorder: 'rgba(20,40,70,0.10)',
+  glassSolid: '#ffffff',
   glassTint: 'light',
 };
 
 export const darkTheme: ThemeTokens = {
-  primary: '#5ea3e6', // accent text/icon, on #12161c → 6.4:1 (brand #00488d fails on dark)
-  primaryMid: '#4a90d9', // gradient end for the primary button
-  primaryLight: '#132436',
-  onPrimary: '#06243f', // text on a #5ea3e6 fill → 6.5:1
-  surface: '#12161c',
-  surfaceLow: '#1a1f27',
-  surfaceHigh: '#232a34',
+  // "Midnight"
+  primary: '#4f9bf0',
+  primaryMid: '#3d86dc',
+  primaryLight: '#12233b',
+  onPrimary: '#06101f',
+  surface: '#0e1624',
+  surfaceLow: '#121c2d',
+  surfaceHigh: '#18243a',
   white: '#ffffff', // kept: text on saturated fills, badge text
-  onSurface: '#e6e9ec', // on surface → 13:1
-  onSurfaceVar: '#aab2bd', // on surface → 7.5:1
-  muted: '#8b94a1', // on surface → 5.2:1
-  border: 'rgba(255,255,255,0.12)',
-  success: '#4ade80',
-  successBg: 'rgba(16,185,129,0.16)',
-  successMid: '#34d399',
-  amber: '#fbbf24',
-  amberBg: 'rgba(245,158,11,0.16)',
-  amberMid: '#fbbf24',
-  red: '#f87171',
-  redBg: 'rgba(239,68,68,0.16)',
-  redMid: '#f87171',
-  blue: '#93c5fd',
-  blueBg: 'rgba(59,130,246,0.16)',
-  screenBg: '#0e1116',
-  washColors: ['#161020', '#0b1726'], // warm → cool, barely-there over near-black
-  cardFill: 'rgba(30,37,47,0.72)',
-  cardBorder: 'rgba(255,255,255,0.08)',
-  inputBg: '#1a1f27',
-  glassFill: 'rgba(22,28,36,0.6)',
+  onSurface: '#e9f0fa',
+  onSurfaceVar: '#b3c2d8',
+  muted: '#8ca0bc',
+  border: 'rgba(255,255,255,0.10)',
+  success: '#4fd39a',
+  successBg: 'rgba(79,211,154,0.16)',
+  successMid: '#4fd39a',
+  amber: '#f0c054',
+  amberBg: 'rgba(240,192,84,0.16)',
+  amberMid: '#f0c054',
+  red: '#ff7a72',
+  redBg: 'rgba(255,122,114,0.16)',
+  redMid: '#ff7a72',
+  blue: '#7fb6f5',
+  blueBg: 'rgba(79,155,240,0.16)',
+  screenBg: '#0a111d',
+  washColors: ['#0a111d', '#0e1a2c'],
+  cardFill: 'rgba(255,255,255,0.055)',
+  cardBorder: 'rgba(255,255,255,0.10)',
+  inputBg: '#121c2d',
+  glassFill: 'rgba(14,22,36,0.60)',
   glassBorder: 'rgba(255,255,255,0.10)',
-  glassSolid: '#1b222c',
+  glassSolid: '#0e1624',
   glassTint: 'dark',
 };
 
@@ -150,7 +154,8 @@ export const T = lightTheme;
  * no-op on Android, where those settings aren't exposed the same way).
  */
 export function useTheme(): Theme {
-  const scheme = useColorScheme();
+  const { pref } = useContext(ThemeContext);
+  const scheme = resolveScheme(pref, useColorScheme());
   const [reduceTransparency, setReduceTransparency] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
 

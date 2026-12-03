@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
+import { useEffect, useState, useCallback, useMemo, useContext } from 'react';
 import {
   View,
   Text,
@@ -28,6 +28,8 @@ import {
   TAB_BAR_CLEARANCE,
 } from '../../lib/design-system';
 import { Chip } from '../../lib/icons';
+import { ThemeContext } from '../../lib/ThemeContext';
+import type { ThemePref } from '../../lib/themePreference';
 import { computeStreak, fmtDateShort, getTodayISO } from '../../lib/stats';
 
 type SubRow = {
@@ -36,9 +38,16 @@ type SubRow = {
   end_date: string;
 };
 
+const THEME_OPTIONS: { value: ThemePref; label: string }[] = [
+  { value: 'system', label: 'System' },
+  { value: 'light', label: 'Mid Light' },
+  { value: 'dark', label: 'Midnight' },
+];
+
 export default function SettingsScreen() {
   const T = useTheme();
   const styles = useMemo(() => makeStyles(T), [T]);
+  const { pref, setPref } = useContext(ThemeContext);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(false);
   const [fullName, setFullName] = useState('');
@@ -555,6 +564,31 @@ export default function SettingsScreen() {
               )}
             </Card>
 
+            {/* ── Appearance ── */}
+            <SectionLabel style={styles.sectionHeader}>APPEARANCE</SectionLabel>
+            <Card style={styles.card}>
+              <View style={styles.themeSegment}>
+                {THEME_OPTIONS.map((o) => {
+                  const on = pref === o.value;
+                  return (
+                    <TouchableOpacity
+                      key={o.value}
+                      style={[styles.themeOption, on && styles.themeOptionOn]}
+                      onPress={() => setPref(o.value)}
+                      activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: on }}
+                      accessibilityLabel={`Appearance: ${o.label}`}
+                    >
+                      <Text style={[styles.themeOptionText, on && styles.themeOptionTextOn]}>
+                        {o.label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </Card>
+
             {/* ── Account Section (Change Password & Log Out) ── */}
             <View style={styles.accountDivider} />
             <SectionLabel style={styles.accountSectionHeader}>ACCOUNT</SectionLabel>
@@ -847,6 +881,30 @@ const makeStyles = (T: Theme) =>
   accountSectionHeader: {
     marginTop: 12,
     marginBottom: 8,
+  },
+  themeSegment: {
+    flexDirection: 'row',
+    backgroundColor: T.surfaceLow,
+    borderRadius: 10,
+    padding: 3,
+  },
+  themeOption: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 9,
+    borderRadius: 8,
+  },
+  themeOptionOn: {
+    backgroundColor: T.primary,
+  },
+  themeOptionText: {
+    fontSize: 13,
+    fontFamily: fontFamily.bodySemiBold,
+    fontWeight: '600',
+    color: T.onSurfaceVar,
+  },
+  themeOptionTextOn: {
+    color: T.onPrimary,
   },
   logoutButton: {
     marginTop: 14,
