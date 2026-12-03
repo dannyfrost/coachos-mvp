@@ -250,7 +250,6 @@ export default function SettingsScreen() {
   // Subscription timeline calculations
   let daysLeft = 0;
   let subProgressPct = 0;
-  let startDateLabel = '';
   let endDateLabel = '';
 
   if (subscription?.start_date && subscription?.end_date) {
@@ -263,7 +262,6 @@ export default function SettingsScreen() {
 
     const msPerDay = 1000 * 60 * 60 * 24;
     daysLeft = Math.max(0, Math.ceil((end - now) / msPerDay));
-    startDateLabel = fmtDateShort(subscription.start_date);
     endDateLabel = fmtDateShort(subscription.end_date);
   }
 
@@ -585,13 +583,6 @@ const makeStyles = (T: Theme) =>
   },
   headerSub: { fontSize: 13, fontFamily: fontFamily.bodyMedium, color: T.muted, marginTop: 2 },
   rowSub: { fontSize: 12, fontFamily: fontFamily.bodyRegular, color: T.muted, marginTop: 1 },
-  heading: {
-    fontSize: 22,
-    fontFamily: fontFamily.headingExtraBold,
-    fontWeight: '800',
-    color: T.onSurface,
-    marginBottom: 16,
-  },
   loadingIndicator: {
     marginTop: 40,
   },
@@ -655,91 +646,6 @@ const makeStyles = (T: Theme) =>
   card: {
     marginBottom: 10,
   },
-  avatarRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  avatar: {
-    marginRight: 12,
-  },
-  profileTextContainer: {
-    flex: 1,
-  },
-  fieldValue: {
-    fontSize: 15,
-    fontFamily: fontFamily.bodyMedium,
-    fontWeight: '500',
-    color: T.onSurface,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: T.border,
-    marginVertical: 12,
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 10,
-  },
-  statCard: {
-    flex: 1,
-    padding: 14,
-  },
-  statCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  statLabel: {
-    fontSize: 11,
-    fontFamily: fontFamily.bodyBold,
-    fontWeight: '700',
-    color: T.muted,
-    letterSpacing: 0.6,
-  },
-  statValueRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 4,
-  },
-  statValue: {
-    fontFamily: fontFamily.headingExtraBold,
-    fontWeight: '800',
-    fontSize: 22,
-    color: T.onSurface,
-  },
-  statUnit: {
-    fontSize: 12,
-    color: T.muted,
-    fontFamily: fontFamily.bodyRegular,
-  },
-  subHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  subFieldLabel: {
-    marginBottom: 0,
-  },
-  subDetailsRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  subPlanText: {
-    fontSize: 13,
-    fontFamily: fontFamily.bodyMedium,
-    color: T.onSurfaceVar,
-  },
-  subDaysLeftText: {
-    fontSize: 13,
-    fontFamily: fontFamily.bodyBold,
-    fontWeight: '700',
-    color: T.primary,
-  },
   progressBarBg: {
     height: 6,
     backgroundColor: T.surfaceLow,
@@ -750,20 +656,6 @@ const makeStyles = (T: Theme) =>
   progressBarFill: {
     height: '100%',
     borderRadius: 3,
-  },
-  subDatesRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-  },
-  subDateText: {
-    fontSize: 10,
-    fontFamily: fontFamily.bodyRegular,
-    color: T.muted,
-  },
-  emptySubText: {
-    fontSize: 13,
-    fontFamily: fontFamily.bodyRegular,
-    color: T.muted,
   },
   infoCard: {
     paddingVertical: 4,
