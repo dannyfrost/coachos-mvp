@@ -254,6 +254,7 @@ export default function DashboardClient({
                     weekLogs={weekLogsByClientId[card.client_id] ?? []}
                     plan={planByClientId[card.client_id]}
                     onRefresh={handleRefresh}
+                    className="enter"
                   />
                 )
               })}

@@ -27,6 +27,7 @@ import {
   initialsOf,
 } from '../lib/design-system';
 import { Skeleton } from '../components/Skeleton';
+import { PressableScale } from '../components/PressableScale';
 import { IconDoubleCheck } from '../lib/icons';
 
 const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
@@ -269,6 +270,25 @@ export default function MessagesScreen() {
     setSending(true);
     setSendError(null);
 
+    // Optimistic bubble: show it immediately, reconcile with the server row
+    // on success, roll back (and restore the draft) on failure.
+    const tempId = `temp-${Date.now()}`;
+    const optimistic: MessageRow = {
+      id: tempId,
+      sender_id: userId ?? '',
+      recipient_id: coachId,
+      content: trimmed,
+      image_path: null,
+      read_at: null,
+      created_at: new Date().toISOString(),
+    };
+    arrivedRef.current.add(tempId);
+    setMessages((prev) => [...prev, optimistic]);
+    setDraft('');
+    setTimeout(() => {
+      scrollViewRef.current?.scrollToEnd({ animated: true });
+    }, 50);
+
     try {
       const supabase = createMobileSupabaseClient();
       const { data, error: sendErr } = await supabase.rpc('send_message', {
@@ -277,18 +297,20 @@ export default function MessagesScreen() {
       });
 
       if (sendErr || !data || data.length === 0) {
+        arrivedRef.current.delete(tempId);
+        setMessages((prev) => prev.filter((m) => m.id !== tempId));
+        setDraft(trimmed);
         setSendError('Could not send message. Try again.');
         return;
       }
 
       const newMsg = data[0] as MessageRow;
       arrivedRef.current.add(newMsg.id);
-      setMessages((prev) => [...prev, newMsg]);
-      setDraft('');
-      setTimeout(() => {
-        scrollViewRef.current?.scrollToEnd({ animated: true });
-      }, 50);
+      setMessages((prev) => prev.map((m) => (m.id === tempId ? newMsg : m)));
     } catch {
+      arrivedRef.current.delete(tempId);
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setDraft(trimmed);
       setSendError('Could not send message. Try again.');
     } finally {
       setSending(false);
@@ -534,7 +556,7 @@ export default function MessagesScreen() {
           <Text style={styles.sendErrorText}>{sendError}</Text>
         )}
         <View style={styles.composerRow}>
-          <TouchableOpacity
+          <PressableScale
             style={styles.attachBtn}
             onPress={handleAttach}
             disabled={attaching || sending}
@@ -546,7 +568,7 @@ export default function MessagesScreen() {
             ) : (
               <Plus size={22} color={T.muted} />
             )}
-          </TouchableOpacity>
+          </PressableScale>
           <TextInput
             style={styles.composerInput}
             value={draft}

@@ -65,12 +65,14 @@ export default function FlashCard({
   weekLogs,
   plan,
   onRefresh,
+  className,
 }: {
   card: FlashCardData
   clientName: string
   weekLogs: WeekLogEntry[]
   plan: PlanInfo | undefined
   onRefresh: (card: FlashCardData) => void
+  className?: string
 }) {
   const [card, setCard] = useState(initialCard)
   const [loading, setLoading] = useState(false)
@@ -129,6 +131,7 @@ export default function FlashCard({
 
   return (
     <div
+      className={`flashcard${className ? ` ${className}` : ''}`}
       style={{
         background: T.white,
         borderRadius: 8,

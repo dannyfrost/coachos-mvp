@@ -29,6 +29,8 @@ import {
   TAB_BAR_CLEARANCE,
 } from '../../lib/design-system';
 import { Chip } from '../../lib/icons';
+import { Skeleton } from '../../components/Skeleton';
+import { PressableScale } from '../../components/PressableScale';
 import { ThemeContext } from '../../lib/ThemeContext';
 import type { ThemePref } from '../../lib/themePreference';
 import { notify, Haptics } from '../../lib/haptics';
@@ -296,11 +298,27 @@ export default function SettingsScreen() {
         )}
 
         {loading ? (
-          <ActivityIndicator
-            size="large"
-            color={T.primary}
+          <View
+            accessibilityLabel="Loading"
+            accessibilityRole="progressbar"
             style={styles.loadingIndicator}
-          />
+          >
+            <View style={styles.header}>
+              <Skeleton width={72} height={72} radius={36} />
+              <Skeleton width="55%" height={20} style={{ marginTop: 12 }} />
+              <Skeleton width="40%" height={14} style={{ marginTop: 8 }} />
+            </View>
+            <Card style={styles.infoCard}>
+              {[0, 1, 2, 3].map((i) => (
+                <Skeleton
+                  key={i}
+                  height={34}
+                  radius={10}
+                  style={i > 0 ? { marginTop: 16 } : undefined}
+                />
+              ))}
+            </Card>
+          </View>
         ) : (
           <>
             {/* ── Centered header ── */}
@@ -315,10 +333,9 @@ export default function SettingsScreen() {
 
             {/* ── Coach / Subscription ── */}
             <Card style={styles.infoCard}>
-              <TouchableOpacity
+              <PressableScale
                 style={styles.settingsRow}
                 onPress={() => router.push('/messages')}
-                activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityLabel="Message coach"
               >
@@ -328,7 +345,7 @@ export default function SettingsScreen() {
                   <Text style={styles.rowSub}>{coachName}</Text>
                 </View>
                 <ChevronRight size={18} color={T.muted} />
-              </TouchableOpacity>
+              </PressableScale>
               <View style={styles.infoDivider} />
               <View style={styles.settingsRow}>
                 <Chip iconKey="calendar" size={15} bg={T.surfaceLow} color={T.onSurfaceVar} chipSize={34} radius={10} />
@@ -526,10 +543,9 @@ export default function SettingsScreen() {
             <View style={styles.accountDivider} />
             <SectionLabel style={styles.accountSectionHeader}>ACCOUNT</SectionLabel>
             <Card style={styles.infoCard}>
-              <TouchableOpacity
+              <PressableScale
                 style={styles.settingsRow}
                 onPress={() => router.push('/change-password')}
-                activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityLabel="Change password"
               >
@@ -545,7 +561,7 @@ export default function SettingsScreen() {
                   <Text style={styles.settingsRowLabel}>Change Password</Text>
                 </View>
                 <ChevronRight size={18} color={T.muted} />
-              </TouchableOpacity>
+              </PressableScale>
             </Card>
 
             {/* ── Log Out Button ── */}

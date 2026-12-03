@@ -31,7 +31,7 @@ import {
   inputStyleFor,
   TAB_BAR_CLEARANCE,
 } from '../../lib/design-system';
-import { SkeletonGroup } from '../../components/Skeleton';
+import { SkeletonGroup, Pulse } from '../../components/Skeleton';
 import FadeInImage from '../../components/FadeInImage';
 import { notify } from '../../lib/haptics';
 import CompletionRing from '../../components/CompletionRing';
@@ -615,21 +615,23 @@ export default function MealsScreen() {
                 )}
 
                 <View style={styles.cardActionRow}>
-                  <Btn
-                    variant="primary"
-                    small
-                    onPress={() => handleSaveMeal(type)}
-                    disabled={card.saving}
-                    busy={card.saving}
-                    accessibilityLabel={`Save ${label}`}
-                    style={styles.saveButton}
-                  >
-                    {card.saving ? (
-                      <ActivityIndicator color={T.onPrimary} size="small" />
-                    ) : (
-                      `Save ${label}`
-                    )}
-                  </Btn>
+                  <Pulse active={card.saving}>
+                    <Btn
+                      variant="primary"
+                      small
+                      onPress={() => handleSaveMeal(type)}
+                      disabled={card.saving}
+                      busy={card.saving}
+                      accessibilityLabel={`Save ${label}`}
+                      style={styles.saveButton}
+                    >
+                      {card.saving ? (
+                        <ActivityIndicator color={T.onPrimary} size="small" />
+                      ) : (
+                        `Save ${label}`
+                      )}
+                    </Btn>
+                  </Pulse>
 
                   <Animated.View
                     style={[

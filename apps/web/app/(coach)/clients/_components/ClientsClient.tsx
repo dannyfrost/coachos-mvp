@@ -316,7 +316,7 @@ export default function ClientsClient({ clients }: { clients: ClientRow[] }) {
             return (
               <div
                 key={c.id}
-                className="enter"
+                className="enter client-row"
                 style={{
                   display: 'grid',
                   gridTemplateColumns: '2fr 1fr 1fr 80px 1fr 1fr 170px',

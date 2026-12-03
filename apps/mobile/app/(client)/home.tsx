@@ -47,6 +47,7 @@ import {
   TAB_BAR_CLEARANCE,
 } from '../../lib/design-system';
 import { SkeletonGroup, Pulse } from '../../components/Skeleton';
+import { PressableScale } from '../../components/PressableScale';
 import { selection, notify, Haptics } from '../../lib/haptics';
 import {
   MEAL_TYPE_ORDER,
@@ -1845,10 +1846,9 @@ export default function HomeScreen() {
               {!collapsed && (
                 <View style={styles.taskList}>
                   {tasks.map((task, i) => (
-                    <TouchableOpacity
+                    <PressableScale
                       key={task.id}
                       onPress={task.onTap}
-                      activeOpacity={0.7}
                       accessibilityRole="button"
                       accessibilityLabel={`${task.label}, ${
                         task.done ? 'completed' : 'incomplete'
@@ -1889,7 +1889,7 @@ export default function HomeScreen() {
                           <Text style={styles.optionalBadgeText}>optional</Text>
                         </View>
                       )}
-                    </TouchableOpacity>
+                    </PressableScale>
                   ))}
                 </View>
               )}
@@ -2301,7 +2301,7 @@ export default function HomeScreen() {
                     loggedMealTypes
                   );
                   return (
-                    <TouchableOpacity
+                    <PressableScale
                       key={opt.type}
                       style={[
                         styles.sittingSlice,
@@ -2336,7 +2336,7 @@ export default function HomeScreen() {
                       >
                         {effectiveMealKcalMap[opt.type]}
                       </Text>
-                    </TouchableOpacity>
+                    </PressableScale>
                   );
                 })}
               </View>
