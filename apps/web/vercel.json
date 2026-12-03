@@ -20,10 +20,6 @@
     {
       "path": "/api/reminders/send-client-nudge",
       "schedule": "0 20 * * *"
-    },
-    {
-      "path": "/api/cron/message-digest",
-      "schedule": "0,45 * * * *"
     }
   ]
 }
