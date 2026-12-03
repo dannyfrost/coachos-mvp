@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Animated } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Stop, G } from 'react-native-svg';
 import { Theme, fontFamily, useTheme } from '../lib/design-system';
+import { impact, Haptics } from '../lib/haptics';
 
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
@@ -54,11 +55,17 @@ export default function CompletionRing({
   const pop = useRef(new Animated.Value(1)).current;
   const wasAllDone = useRef(allDone);
   useEffect(() => {
-    if (allDone && !wasAllDone.current && !T.reduceMotion) {
-      Animated.sequence([
-        Animated.spring(pop, { toValue: 1.14, friction: 4, tension: 160, useNativeDriver: true }),
-        Animated.spring(pop, { toValue: 1, friction: 5, tension: 160, useNativeDriver: true }),
-      ]).start();
+    if (allDone && !wasAllDone.current) {
+      // Celebratory thump when every task for the ring is logged. A haptic is
+      // its own feedback channel, so it fires regardless of Reduce Motion;
+      // only the visual pop below is gated.
+      impact(Haptics.ImpactFeedbackStyle.Medium);
+      if (!T.reduceMotion) {
+        Animated.sequence([
+          Animated.spring(pop, { toValue: 1.14, friction: 4, tension: 160, useNativeDriver: true }),
+          Animated.spring(pop, { toValue: 1, friction: 5, tension: 160, useNativeDriver: true }),
+        ]).start();
+      }
     }
     wasAllDone.current = allDone;
   }, [allDone, pop, T.reduceMotion]);

@@ -553,6 +553,8 @@ function SectionHeader({ children }: { children: React.ReactNode }) {
 
 function TrendChart({ points, unit, color }: { points: { date: string; value: number | null }[]; unit: string; color: string }) {
   const hasData = points.some(p => p.value !== null)
+  // Draw the line in once on mount, unless the viewer prefers reduced motion.
+  const animate = typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
   if (!hasData) {
     return <p style={{ fontSize: 13, color: T.muted, margin: 0 }}>No data in this window.</p>
   }
@@ -592,7 +594,8 @@ function TrendChart({ points, unit, color }: { points: { date: string; value: nu
             dot={{ r: 3, fill: color }}
             activeDot={{ r: 4 }}
             connectNulls
-            isAnimationActive={false}
+            isAnimationActive={animate}
+            animationDuration={700}
           />
         </LineChart>
       </ResponsiveContainer>

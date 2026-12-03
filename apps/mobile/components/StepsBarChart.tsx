@@ -1,8 +1,70 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import Svg, { Rect, Defs, LinearGradient, Stop } from 'react-native-svg';
+import Animated, {
+  Easing,
+  useAnimatedProps,
+  useReducedMotion,
+  useSharedValue,
+  withDelay,
+  withTiming,
+} from 'react-native-reanimated';
 import { Theme, fontFamily, FieldLabel, useTheme } from '../lib/design-system';
 import { fmtDateShort } from '../lib/stats';
+
+const AnimatedRect = Animated.createAnimatedComponent(Rect);
+const EASE_OUT = Easing.bezier(0.23, 1, 0.32, 1);
+
+// One bar that grows up from its baseline on mount, staggered by index.
+// Animating SVG height/y is a redraw (no Yoga layout pass), so it stays cheap.
+// Reduced motion → render at full height immediately.
+function AnimatedBar({
+  x,
+  y,
+  w,
+  h,
+  rx,
+  fill,
+  index,
+  reduced,
+}: {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rx: number;
+  fill: string;
+  index: number;
+  reduced: boolean;
+}) {
+  const grow = useSharedValue(reduced ? 1 : 0);
+
+  useEffect(() => {
+    if (reduced) {
+      grow.value = 1;
+      return;
+    }
+    grow.value = 0;
+    grow.value = withDelay(index * 40, withTiming(1, { duration: 360, easing: EASE_OUT }));
+  }, [grow, h, y, index, reduced]);
+
+  const animatedProps = useAnimatedProps(() => ({
+    height: h * grow.value,
+    y: y + h * (1 - grow.value), // baseline (y + h) stays put; top rises
+  }));
+
+  return (
+    <AnimatedRect
+      x={x}
+      y={y}
+      width={w}
+      height={h}
+      rx={rx}
+      fill={fill}
+      animatedProps={animatedProps}
+    />
+  );
+}
 
 type StepsPoint = {
   date: string;
@@ -15,6 +77,7 @@ type StepsBarChartProps = {
 
 export default function StepsBarChart({ points }: StepsBarChartProps) {
   const T = useTheme();
+  const reduced = useReducedMotion();
   const styles = useMemo(() => makeStyles(T), [T]);
   const validPoints = points.filter(
     (p): p is { date: string; value: number } => p.value !== null
@@ -81,14 +144,16 @@ export default function StepsBarChart({ points }: StepsBarChartProps) {
           {sbBars.map((b, i) => {
             const isLast = i === sbBars.length - 1;
             return (
-              <Rect
+              <AnimatedBar
                 key={i}
+                index={i}
                 x={b.x}
                 y={b.y}
-                width={Math.max(2, b.w)}
-                height={b.h}
+                w={Math.max(2, b.w)}
+                h={b.h}
                 rx={Math.min(3, b.w / 2)}
                 fill={isLast ? T.primary : 'url(#stepsBarGrad)'}
+                reduced={reduced}
               />
             );
           })}
