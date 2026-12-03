@@ -22,6 +22,7 @@ import {
   Avatar,
   initialsOf,
 } from '../lib/design-system';
+import { Skeleton } from '../components/Skeleton';
 import { IconDoubleCheck } from '../lib/icons';
 
 export type MessageRow = {
@@ -262,7 +263,10 @@ export default function MessagesScreen() {
 
       {loading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={T.primary} />
+          <Skeleton width="65%" height={44} radius={16} style={{ alignSelf: 'flex-start' }} />
+          <Skeleton width="50%" height={44} radius={16} style={{ alignSelf: 'flex-end' }} />
+          <Skeleton width="72%" height={64} radius={16} style={{ alignSelf: 'flex-start' }} />
+          <Skeleton width="40%" height={44} radius={16} style={{ alignSelf: 'flex-end' }} />
         </View>
       ) : (
         <ScrollView
@@ -392,6 +396,7 @@ export default function MessagesScreen() {
             small
             onPress={handleSend}
             disabled={sending || !draft.trim()}
+            busy={sending}
             accessibilityLabel="Send message"
             style={styles.sendBtn}
           >
@@ -445,8 +450,8 @@ const makeStyles = (T: Theme) =>
   },
   loadingContainer: {
     flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
+    gap: 12,
+    padding: 16,
   },
   errorBanner: {
     backgroundColor: T.redBg,

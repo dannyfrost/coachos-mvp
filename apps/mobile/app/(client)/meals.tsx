@@ -31,6 +31,7 @@ import {
   inputStyleFor,
   TAB_BAR_CLEARANCE,
 } from '../../lib/design-system';
+import { SkeletonGroup } from '../../components/Skeleton';
 import { notify } from '../../lib/haptics';
 import CompletionRing from '../../components/CompletionRing';
 import { DEFAULT_PLAN_SLOTS, PlanSlot, completionCount, parsePlanSlots, rowSlot, slotKey } from '../../lib/mealSlots';
@@ -475,11 +476,7 @@ export default function MealsScreen() {
         )}
 
         {loading ? (
-          <ActivityIndicator
-            size="large"
-            color={T.primary}
-            style={styles.loadingIndicator}
-          />
+          <SkeletonGroup cards={4} cardHeight={130} />
         ) : (
           <>
             {/* parked: calorie tracker — future home-ring swipe widget
@@ -622,6 +619,7 @@ export default function MealsScreen() {
                     small
                     onPress={() => handleSaveMeal(type)}
                     disabled={card.saving}
+                    busy={card.saving}
                     accessibilityLabel={`Save ${label}`}
                     style={styles.saveButton}
                   >

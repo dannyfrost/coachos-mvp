@@ -45,6 +45,7 @@ import {
   StatusWord,
   TAB_BAR_CLEARANCE,
 } from '../../lib/design-system';
+import { SkeletonGroup, Pulse } from '../../components/Skeleton';
 import { selection, notify } from '../../lib/haptics';
 import {
   MEAL_TYPE_ORDER,
@@ -1739,11 +1740,7 @@ export default function HomeScreen() {
         )}
 
         {loading ? (
-          <ActivityIndicator
-            size="large"
-            color={T.primary}
-            style={styles.loadingIndicator}
-          />
+          <SkeletonGroup cards={3} cardHeight={150} />
         ) : (
           <>
             {/* ── Coach Message Preview Card — one-line teaser by
@@ -2131,6 +2128,7 @@ export default function HomeScreen() {
                   keyboardType="decimal-pad"
                   returnKeyType="next"
                 />
+                <Pulse active={weightOcrBusy}>
                 <TouchableOpacity
                   style={styles.weightCameraButton}
                   onPress={handleFromPhotoPress}
@@ -2144,6 +2142,7 @@ export default function HomeScreen() {
                     <Ionicons name="camera" size={20} color={T.primary} />
                   )}
                 </TouchableOpacity>
+                </Pulse>
               </View>
                 );
               })()}
@@ -2470,6 +2469,7 @@ export default function HomeScreen() {
             <Btn
               variant="primary"
               onPress={submitSuccess ? () => setSubmitSuccess(false) : handleSubmit}
+              busy={submitting}
               disabled={submitting || (!submitSuccess && blocked)}
               accessibilityLabel={
                 submitSuccess ? "Edit today's log" : "Submit today's log"

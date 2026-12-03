@@ -25,6 +25,7 @@ import {
   SectionLabel,
   TAB_BAR_CLEARANCE,
 } from '../../lib/design-system';
+import { SkeletonGroup } from '../../components/Skeleton';
 
 const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
 
@@ -227,11 +228,7 @@ export default function ReportScreen() {
       )}
 
       {loading ? (
-        <ActivityIndicator
-          size="large"
-          color={T.primary}
-          style={styles.loadingIndicator}
-        />
+        <SkeletonGroup cards={3} cardHeight={170} />
       ) : (
         <>
           {/* ── Weight (glass card, big stat + trend) ── */}
@@ -310,6 +307,7 @@ export default function ReportScreen() {
                       small
                       onPress={handleOpenPlan}
                       disabled={openingPlan}
+                      busy={openingPlan}
                       accessibilityLabel="View plan file"
                       style={styles.viewPlanButton}
                     >

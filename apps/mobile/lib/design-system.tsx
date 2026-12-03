@@ -2,7 +2,6 @@ import React, { useContext, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
-  TouchableOpacity,
   StyleSheet,
   ViewStyle,
   TextStyle,
@@ -15,6 +14,7 @@ import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ThemeContext } from './ThemeContext';
 import { resolveScheme } from './themePreference';
+import { PressableScale, Pulse } from '../components/PressableScale';
 
 // ─────────────────────────────────────────────────────────────────────────
 // Theme tokens
@@ -425,6 +425,7 @@ export function Btn({
   textStyle,
   accessibilityLabel,
   accessibilityRole = 'button',
+  busy,
 }: {
   children: React.ReactNode;
   variant?: BtnVariant;
@@ -435,18 +436,20 @@ export function Btn({
   textStyle?: StyleProp<TextStyle>;
   accessibilityLabel?: string;
   accessibilityRole?: 'button';
+  /** Upload/send in flight: pulse opacity (static when reduced motion). */
+  busy?: boolean;
 }) {
   const t = useTheme();
   if (variant === 'primary') {
     return (
-      <TouchableOpacity
+      <PressableScale
         onPress={onPress}
         disabled={disabled}
         accessibilityRole={accessibilityRole}
         accessibilityLabel={accessibilityLabel}
-        activeOpacity={0.8}
         style={[styles.btnWrapper, { opacity: disabled ? 0.5 : 1 }, style]}
       >
+        <Pulse active={busy}>
         <LinearGradient
           colors={[t.primary, t.primaryMid]}
           start={{ x: 0, y: 0 }}
@@ -461,7 +464,8 @@ export function Btn({
             children
           )}
         </LinearGradient>
-      </TouchableOpacity>
+        </Pulse>
+      </PressableScale>
     );
   }
 
@@ -480,12 +484,11 @@ export function Btn({
   };
 
   return (
-    <TouchableOpacity
+    <PressableScale
       onPress={onPress}
       disabled={disabled}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
-      activeOpacity={0.8}
       style={[
         styles.btnBase,
         small ? styles.btnSmall : styles.btnNormal,
@@ -501,7 +504,7 @@ export function Btn({
       ) : (
         children
       )}
-    </TouchableOpacity>
+    </PressableScale>
   );
 }
 
