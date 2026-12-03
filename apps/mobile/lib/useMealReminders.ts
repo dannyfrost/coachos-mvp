@@ -2,9 +2,9 @@ import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 import type { PlanSlot } from './mealSlots';
-import { planReminders } from './mealReminders';
+import { planReminders, REMINDER_PREFIX } from './mealReminders';
 
-const idFor = (slotId: string) => `meal-reminder:${slotId}`;
+const idFor = (slotId: string) => `${REMINDER_PREFIX}${slotId}`;
 let handlerSet = false;
 
 /**

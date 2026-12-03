@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef, useMemo } from 'react';
+import { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import {
   View,
   Text,
@@ -15,9 +15,15 @@ import {
   Modal,
   Linking,
 } from 'react-native';
-import * as ImagePicker from 'expo-image-picker';
+import { pickPhoto } from '../../lib/pickPhoto';
+import MealCamera from '../../components/MealCamera';
+import DayMenuBar from '../../components/DayMenuBar';
+import MenuLines from '../../components/MenuLines';
+import { DayMenu, parseDayMenus, slotsInMenuOrder } from '../../lib/dayMenus';
+import { useDayMenu } from '../../lib/useDayMenu';
+import { useDayFileUrl } from '../../lib/useDayFileUrl';
 import { Check, Image as ImageIcon, Pencil } from 'lucide-react-native';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { createMobileSupabaseClient } from '@coaching/supabase/mobile';
 import {
@@ -101,6 +107,9 @@ export default function MealsScreen() {
   const [cards, setCards] = useState<Record<string, MealCardState>>(() =>
     Object.fromEntries(DEFAULT_PLAN_SLOTS.map((x) => [x.key, emptyCard()]))
   );
+  const [dayMenus, setDayMenus] = useState<DayMenu[]>([]);
+  const menu = useDayMenu(dayMenus);
+  const [mealPlanId, setMealPlanId] = useState<string | null>(null);
   const [planFile, setPlanFile] = useState<PlanFile | null>(null);
   const [planUrl, setPlanUrl] = useState<string | null>(null);
   const [planError, setPlanError] = useState<string | null>(null);
@@ -177,6 +186,7 @@ export default function MealsScreen() {
       setPlanMealBudget(parsePlanMealBudget(mealPlan?.content));
       const activeSlots = parsePlanSlots(mealPlan?.content) ?? DEFAULT_PLAN_SLOTS;
       setSlots(activeSlots);
+      setDayMenus(parseDayMenus(mealPlan?.content));
       setCards((prev) => {
         const next = { ...prev };
         for (const x of activeSlots) next[x.key] ??= emptyCard();
@@ -186,6 +196,7 @@ export default function MealsScreen() {
       // Coach's plan file: same signed-URL flow as report.tsx handleOpenPlan.
       const file = (mealPlan?.content as { file?: { path?: string; content_type?: string; filename?: string } } | null | undefined)?.file;
       const planId = mealPlanResult.data?.plan_id as string | undefined;
+      setMealPlanId(planId ?? null);
       if (planId && file?.path) {
         setPlanFile({ planId, contentType: file.content_type ?? null, filename: file.filename ?? null });
         try {
@@ -266,28 +277,39 @@ export default function MealsScreen() {
   );
 
   const handlePickPhoto = async (type: string) => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      quality: 0.8,
-    });
+    const uri = await pickPhoto('Meal photo');
 
-    if (!result.canceled && result.assets[0]) {
+    if (uri) {
       setCards((prev) => ({
         ...prev,
         [type]: {
           ...prev[type],
-          photoUri: result.assets[0].uri,
+          photoUri: uri,
           photoKey: null,
           success: false,
           error: null,
         },
       }));
+      await handleSaveMeal(type, uri);
     }
   };
 
-  const handleSaveMeal = async (type: string) => {
-    const card = cards[type];
+  // Which slot the in-app camera is shooting; null when closed.
+  const [shooting, setShooting] = useState<string | null>(null);
+  const snapMeal = (type: string) => {
+    if (!cards[type]?.saving) setShooting(type);
+  };
+  /** One tap on the shutter saves. A failed save keeps the photo for retry. */
+  const onShot = async (uri: string) => {
+    const type = shooting;
+    setShooting(null);
+    if (!type) return;
+    setCards((prev) => ({ ...prev, [type]: { ...prev[type], photoUri: uri, photoKey: null, success: false, error: null } }));
+    await handleSaveMeal(type, uri);
+  };
+
+  const handleSaveMeal = async (type: string, shot?: string) => {
+    const card = shot ? { ...cards[type], photoUri: shot, photoKey: null } : cards[type];
     const def = slots.find((x) => x.key === type);
     if (!userId || !coachId || !session || !def) return;
 
@@ -424,6 +446,18 @@ export default function MealsScreen() {
     }
   };
 
+  // Opened from Home or a meal reminder with ?snap=<slot|next>: go straight to the camera.
+  const { snap, at } = useLocalSearchParams<{ snap?: string; at?: string }>();
+  const handledSnap = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!snap || loading || fetchError || !coachId || handledSnap.current === at) return;
+    handledSnap.current = at;
+    const unlogged = slots.filter((x) => !cards[x.key]?.existingPhotoKey);
+    const target = snap === 'next' ? unlogged[0] : unlogged.find((x) => x.key === snap);
+    if (target) snapMeal(target.key);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snap, at, loading, fetchError, coachId]);
+
   // Which sittings are logged today, for the meal-limit hero + progress bar.
   // Derived from `savedDescription` (server-confirmed: set on load and after
   // a successful save only) rather than the live-edited `description` field,
@@ -445,7 +479,11 @@ export default function MealsScreen() {
     slots,
     slots.map((x) => ({ meal_type: x.meal_type, slot: x.slot, photo_key: cards[x.key]?.existingPhotoKey }))
   );
-  const isImagePlan = !!planFile?.contentType?.startsWith('image/');
+  // Today's menu shows its own original when it has one; otherwise the plan's attachment.
+  const dayFile = menu.today?.file;
+  const dayFileUrl = useDayFileUrl(API_BASE, session?.access_token, mealPlanId, dayFile ? menu.today!.name : null, dayMenus);
+  const shownUrl = dayFile ? dayFileUrl : planFile ? planUrl : null;
+  const isImagePlan = !!(dayFile ? dayFile.content_type : planFile?.contentType)?.startsWith('image/');
 
   return (
     <View style={{ flex: 1, backgroundColor: T.screenBg }}>
@@ -506,7 +544,7 @@ export default function MealsScreen() {
             </Card>
 
             {planError && <Text style={styles.errorText}>{planError}</Text>}
-            {planFile && planUrl && (
+            {shownUrl && (
               <Card style={styles.limitCard}>
                 <SectionLabel>YOUR MEAL PLAN</SectionLabel>
                 {isImagePlan ? (
@@ -515,10 +553,10 @@ export default function MealsScreen() {
                     accessibilityRole="button"
                     accessibilityLabel="View meal plan full screen"
                   >
-                    <FadeInImage uri={planUrl} style={styles.planImage} />
+                    <FadeInImage uri={shownUrl} style={styles.planImage} />
                   </TouchableOpacity>
                 ) : (
-                  <Btn variant="primary" small onPress={() => Linking.openURL(planUrl).catch(() => setPlanError('Could not open plan file. Try again.'))}>
+                  <Btn variant="primary" small onPress={() => Linking.openURL(shownUrl).catch(() => setPlanError('Could not open plan file. Try again.'))}>
                     Open PDF
                   </Btn>
                 )}
@@ -526,11 +564,13 @@ export default function MealsScreen() {
             )}
             <Modal visible={planFull} transparent animationType="fade" onRequestClose={() => setPlanFull(false)}>
               <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setPlanFull(false)}>
-                {planUrl && <Image source={{ uri: planUrl }} style={styles.overlayImage} resizeMode="contain" />}
+                {shownUrl && <Image source={{ uri: shownUrl }} style={styles.overlayImage} resizeMode="contain" />}
               </TouchableOpacity>
             </Modal>
 
-            {slots.map(({ key: type, label }) => {
+            {menu.today && <DayMenuBar menus={dayMenus} today={menu.today} mode={menu.mode} onShuffle={menu.shuffle} onChoose={menu.choose} onAuto={menu.auto} />}
+
+            {(menu.today ? slotsInMenuOrder(slots) : slots).map(({ key: type, label }) => {
             const card = cards[type] ?? emptyCard();
             const hasSavedDescription = card.description.trim().length > 0;
             const isFocused = focusedField === type;
@@ -545,7 +585,9 @@ export default function MealsScreen() {
                   <Text style={styles.mealKcalBudget}>{effectiveMealKcalMap[type]} kcal</Text> */}
                 </View>
 
-                <FieldLabel>Description</FieldLabel>
+                {menu.today && <MenuLines lines={menu.today.slots[type]} />}
+
+                <FieldLabel>{menu.today ? 'Note (optional)' : 'Description'}</FieldLabel>
                 <TextInput
                   style={[
                     styles.input,
@@ -601,12 +643,14 @@ export default function MealsScreen() {
                       </TouchableOpacity>
                     </View>
                   ) : (
-                    <TouchableOpacity
-                      style={styles.photoButton}
-                      onPress={() => handlePickPhoto(type)}
-                    >
-                      <Text style={styles.photoButtonText}>Add {label.toLowerCase()} photo</Text>
-                    </TouchableOpacity>
+                    <View style={{ gap: 8 }}>
+                      <Btn variant="primary" onPress={() => snapMeal(type)} disabled={card.saving} accessibilityLabel={`Take ${label} photo and save`}>
+                        {`Snap ${label.toLowerCase()}`}
+                      </Btn>
+                      <TouchableOpacity style={styles.photoButton} onPress={() => handlePickPhoto(type)} accessibilityRole="button">
+                        <Text style={styles.photoButtonText}>More options</Text>
+                      </TouchableOpacity>
+                    </View>
                   )}
                 </View>
 
@@ -662,6 +706,7 @@ export default function MealsScreen() {
         )}
       </ScrollView>
       </KeyboardAvoidingView>
+      <MealCamera visible={shooting !== null} onCapture={onShot} onClose={() => setShooting(null)} />
     </View>
   );
 }

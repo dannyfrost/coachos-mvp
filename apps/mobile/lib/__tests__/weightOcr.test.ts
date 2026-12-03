@@ -131,14 +131,11 @@ describe('extractWeightCandidate', () => {
     expect(extractWeightCandidate(result)).toBe(81.4);
   });
 
-  it('rejects a correctly-read lbs value instead of silently treating it as kg', () => {
-    // 165 lbs is a real, plausible body weight and also falls inside the
-    // 30-300 "plausible kg" range — without a unit check this would be
-    // accepted as 165 kg, a badly wrong value despite the OCR read being
-    // perfectly correct.
-    expect(extractWeightCandidate(resultFromLines([{ text: '165 lbs' }]))).toBeNull();
-    expect(extractWeightCandidate(resultFromLines([{ text: '165 lb' }]))).toBeNull();
-    expect(extractWeightCandidate(resultFromLines([{ text: '165.4 pounds' }]))).toBeNull();
+  it('converts a pounds reading to kg, including when the unit is on its own line', () => {
+    expect(extractWeightCandidate(resultFromLines([{ text: '165 lbs' }]))).toBe(74.8);
+    expect(extractWeightCandidate(resultFromLines([{ text: '165.4 pounds' }]))).toBe(75);
+    expect(extractWeightCandidate(resultFromLines([{ text: '164.5' }, { text: 'lb' }]))).toBe(74.6);
+    expect(extractWeightCandidate(resultFromLines([{ text: '40 lb' }]))).toBeNull();
   });
 
   it('still reads a valid kg candidate on a different line when another line is in lbs', () => {

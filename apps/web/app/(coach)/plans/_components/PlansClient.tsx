@@ -5,6 +5,10 @@ import { Paperclip } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@coaching/supabase/browser'
 import { T, font, Card, Badge, StatusWord, Btn, FieldLabel, inputStyle } from '../../../../lib/design-system'
 
+import DayMenusEditor from './DayMenusEditor'
+import { PlanFile, fromDrafts, toDrafts } from '../../../../lib/dayMenus'
+import { uploadPlanFile } from '../../../../lib/planFiles'
+
 type PlanType = 'meal' | 'workout'
 type PlanStatus = 'active' | 'archived'
 
@@ -26,7 +30,10 @@ function fmtDate(iso: string): string {
   return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
-type PlanFile = { path: string; filename: string; content_type: string; size: number }
+/** Existing content keys, so saving one part of a plan never drops the others. */
+function contentObject(content: unknown): Record<string, unknown> {
+  return content != null && typeof content === 'object' ? (content as Record<string, unknown>) : {}
+}
 
 function contentToText(content: unknown): string {
   if (content == null) return ''
@@ -89,44 +96,18 @@ function FileControls({ plan, canUpload, onUpdated }: { plan: PlanRow; canUpload
 
     setUploading(true)
     setError(null)
+    let newFile: PlanFile
+    try {
+      newFile = await uploadPlanFile(plan.id, selected)
+    } catch (err) {
+      setUploading(false)
+      setError(err instanceof Error ? err.message : 'Upload failed. Try again.')
+      return
+    }
+
     const supabase = createSupabaseBrowserClient()
-    const {
-      data: { session },
-    } = await supabase.auth.getSession()
-    const token = session?.access_token
-    if (!token) {
-      setUploading(false)
-      setError('Session expired. Refresh and try again.')
-      return
-    }
-
-    const urlRes = await fetch('/api/plans/upload-url', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ plan_id: plan.id, filename: selected.name, content_type: selected.type, size: selected.size }),
-    })
-    if (!urlRes.ok) {
-      setUploading(false)
-      const json = await urlRes.json().catch(() => ({}))
-      setError(json.error ?? 'Could not start upload.')
-      return
-    }
-    const { signed_url, path } = (await urlRes.json()) as { signed_url: string; path: string }
-
-    const putRes = await fetch(signed_url, {
-      method: 'PUT',
-      headers: { 'Content-Type': selected.type },
-      body: selected,
-    })
-    if (!putRes.ok) {
-      setUploading(false)
-      setError('Upload failed. Try again.')
-      return
-    }
-
-    const newFile: PlanFile = { path, filename: selected.name, content_type: selected.type, size: selected.size }
     const existingBody = contentToText(plan.content)
-    const newContent = { body: existingBody, file: newFile }
+    const newContent = { ...contentObject(plan.content), body: existingBody, file: newFile }
 
     const { error: updateError } = await supabase.from('plans').update({ content: newContent }).eq('id', plan.id)
     setUploading(false)
@@ -222,6 +203,9 @@ function PlanFormModal({
   const [body, setBody] = useState(contentToText(initial?.content))
   const [isTemplate, setIsTemplate] = useState(initial?.is_template ?? false)
   const [saving, setSaving] = useState(false)
+  const [days, setDays] = useState(() => toDrafts(initial?.content))
+  const [reading, setReading] = useState(false)
+  const [planId, setPlanId] = useState(initial?.id)
   const [error, setError] = useState<string | null>(null)
 
   const existingMealBudget = contentMealBudget(initial?.content)
@@ -260,58 +244,79 @@ function PlanFormModal({
       return
     }
 
+    const { menus, error: menuError } = fromDrafts(type === 'meal' ? days : [])
+    if (menuError) {
+      setError(menuError)
+      return
+    }
+    // Meal budget and day menus are rewritten from the form; every other key is kept.
+    const { mealBudget: _budget, dayMenus: _menus, ...kept } = contentObject(initial?.content)
+    const newContent: Record<string, unknown> = { ...kept, body, ...(mealBudget ? { mealBudget } : {}), ...(menus.length ? { dayMenus: menus } : {}) }
+
     setSaving(true)
     const supabase = createSupabaseBrowserClient()
-
-    if (initial) {
-      const existingFile = contentFile(initial.content)
-      const newContent = { body, ...(existingFile ? { file: existingFile } : {}), ...(mealBudget ? { mealBudget } : {}) }
-      const { data, error: updateError } = await supabase
-        .from('plans')
-        .update({ title, type, content: newContent, is_template: isTemplate, updated_at: new Date().toISOString() })
-        .eq('id', initial.id)
-        .select()
-        .single()
-
+    const fail = (message: string) => {
       setSaving(false)
-      if (updateError || !data) {
-        setError(updateError?.message ?? 'Could not save plan.')
-        return
-      }
-      onSaved({ ...initial, title, type, content: newContent, is_template: isTemplate, updated_at: data.updated_at })
-    } else {
+      setError(message)
+    }
+
+    // A new plan needs its id before files can be uploaded; keep it so a retry cannot create a duplicate.
+    let id = planId
+    if (!id) {
       const {
         data: { user },
       } = await supabase.auth.getUser()
-      if (!user) {
-        setSaving(false)
-        setError('Session expired. Refresh and try again.')
-        return
-      }
-
+      if (!user) return fail('Session expired. Refresh and try again.')
       const { data, error: insertError } = await supabase
         .from('plans')
-        .insert({ coach_id: user.id, title, type, content: { body, ...(mealBudget ? { mealBudget } : {}) }, is_template: isTemplate })
+        .insert({ coach_id: user.id, title, type, content: newContent as never, is_template: isTemplate })
         .select()
         .single()
-
-      setSaving(false)
-      if (insertError || !data) {
-        setError(insertError?.message ?? 'Could not create plan.')
-        return
-      }
-      onSaved({
-        id: data.id,
-        title: data.title,
-        type: data.type,
-        status: data.status,
-        is_template: data.is_template,
-        created_at: data.created_at,
-        updated_at: data.updated_at,
-        content: data.content,
-        hasActiveAssignments: false,
-      })
+      if (insertError || !data) return fail(insertError?.message ?? 'Could not create plan.')
+      id = data.id as string
+      setPlanId(id)
     }
+
+    // Upload the originals the menus were read from, once each.
+    const uploaded = new Map<File, PlanFile>()
+    const stored = [...days]
+    try {
+      for (const [i, day] of stored.entries()) {
+        if (type !== 'meal' || !day.source) continue
+        const file = uploaded.get(day.source) ?? (await uploadPlanFile(id, day.source))
+        uploaded.set(day.source, file)
+        stored[i] = { ...day, file, source: undefined }
+        setDays([...stored])
+      }
+    } catch (err) {
+      return fail(err instanceof Error ? err.message : 'Upload failed. Try again.')
+    }
+    if (uploaded.size) {
+      newContent.dayMenus = fromDrafts(stored).menus
+      // A single original (one PDF or image) also becomes the plan's attachment.
+      if (uploaded.size === 1 && !contentFile(newContent)) newContent.file = [...uploaded.values()][0]
+    }
+
+    const { data, error: updateError } = await supabase
+      .from('plans')
+      .update({ title, type, content: newContent as never, is_template: isTemplate, updated_at: new Date().toISOString() })
+      .eq('id', id)
+      .select()
+      .single()
+
+    setSaving(false)
+    if (updateError || !data) return setError(updateError?.message ?? 'Could not save plan.')
+    onSaved({
+      id: data.id,
+      title: data.title,
+      type: data.type,
+      status: data.status,
+      is_template: data.is_template,
+      created_at: data.created_at,
+      updated_at: data.updated_at,
+      content: data.content,
+      hasActiveAssignments: initial?.hasActiveAssignments ?? false,
+    })
   }
 
   return (
@@ -391,13 +396,14 @@ function PlanFormModal({
               </div>
             </div>
           )}
+          {type === 'meal' && <DayMenusEditor days={days} onChange={setDays} onBusy={setReading} />}
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16, fontSize: 13, color: T.onSurfaceVar, cursor: 'pointer' }}>
             <input type="checkbox" checked={isTemplate} onChange={e => setIsTemplate(e.target.checked)} />
             Mark as reusable template
           </label>
           {error && <p style={{ color: T.red, fontSize: 13, marginBottom: 12 }}>{error}</p>}
           <div style={{ display: 'flex', gap: 8 }}>
-            <Btn type="submit" disabled={saving} pending={saving} style={{ flex: 1 }}>
+            <Btn type="submit" disabled={saving || reading} pending={saving} style={{ flex: 1 }}>
               {saving ? 'Saving…' : 'Save'}
             </Btn>
             <Btn variant="secondary" onClick={onClose} style={{ flex: 1 }}>

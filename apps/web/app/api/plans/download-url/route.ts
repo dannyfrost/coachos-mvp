@@ -35,6 +35,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'plan_id is required' }, { status: 400 })
     }
     const planId = (body as Record<string, unknown>)?.plan_id
+    const day = (body as Record<string, unknown>)?.day // optional day-menu name
     if (typeof planId !== 'string' || !UUID_REGEX.test(planId)) {
       return NextResponse.json({ error: 'plan_id must be a valid UUID' }, { status: 400 })
     }
@@ -42,14 +43,15 @@ export async function POST(req: NextRequest) {
     // RLS on `plans` already scopes visibility to: coach (own tenant),
     // assistant (assigned clients), senior_assistant (team), client (own assignment).
     // A successful select here IS the authorization check.
-    const { data: plan, error: planError } = await db.from('plans').select('content').eq('id', planId).single()
+    const { data: plan, error: planError } = await db.from('plans').select('content, coach_id').eq('id', planId).single()
     if (planError || !plan) {
       return NextResponse.json({ error: 'Plan not found' }, { status: 404 })
     }
 
-    const content = plan.content as { file?: { path?: string } } | null
-    const path = content?.file?.path
-    if (typeof path !== 'string' || path.length === 0) {
+    const content = plan.content as { file?: { path?: string }; dayMenus?: { name?: string; file?: { path?: string } }[] } | null
+    const path = typeof day === 'string' ? content?.dayMenus?.find(d => d.name === day)?.file?.path : content?.file?.path
+    // The service role signs this, so the path must sit in the plan owner's folder.
+    if (typeof path !== 'string' || !path.startsWith(`${plan.coach_id}/`) || path.includes('..')) {
       return NextResponse.json({ error: 'No file attached to this plan' }, { status: 404 })
     }
 

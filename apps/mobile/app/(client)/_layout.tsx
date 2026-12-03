@@ -7,13 +7,22 @@ import {
   Animated,
   useWindowDimensions,
 } from 'react-native';
-import { Tabs } from 'expo-router';
+import { router, withLayoutContext } from 'expo-router';
+import {
+  createMaterialTopTabNavigator,
+  type MaterialTopTabBarProps,
+} from '@react-navigation/material-top-tabs';
 import { ChartColumn, House, Settings, Utensils } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Theme, useTheme, fontFamily, translucentCardShadow, GlassSurface } from '../../lib/design-system';
 import { selection } from '../../lib/haptics';
+import * as Notifications from 'expo-notifications';
+import { slotFromReminderId } from '../../lib/mealReminders';
 
-type CustomTabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
+type CustomTabBarProps = MaterialTopTabBarProps;
+
+// Native pager: screens follow the finger. Tab bar stays our floating capsule.
+const Tabs = withLayoutContext(createMaterialTopTabNavigator().Navigator);
 
 function TabItem({
   route,
@@ -77,7 +86,6 @@ function TabItem({
     ? options.tabBarIcon({
         focused: isFocused,
         color: iconColor,
-        size: 22,
       })
     : null;
 
@@ -120,8 +128,7 @@ function TabItem({
         label({
           focused: isFocused,
           color: iconColor,
-          position: 'below-icon',
-          children: route.name,
+          children: typeof options.title === 'string' ? options.title : route.name,
         })
       ) : null}
     </TouchableOpacity>
@@ -132,12 +139,11 @@ function CustomTabBar({
   state,
   descriptors,
   navigation,
-  insets: tabBarInsets,
 }: CustomTabBarProps) {
   const T = useTheme();
   const styles = useMemo(() => makeStyles(T), [T]);
   const safeAreaInsets = useSafeAreaInsets();
-  const insets = tabBarInsets ?? safeAreaInsets;
+  const insets = safeAreaInsets;
   const dimensions = useWindowDimensions();
   const [barWidth, setBarWidth] = useState(dimensions.width);
 
@@ -191,11 +197,22 @@ export default function ClientLayout() {
 
 function ClientTabs() {
   const T = useTheme();
+  const tapped = Notifications.useLastNotificationResponse();
+  useEffect(() => {
+    const slot = slotFromReminderId(tapped?.notification.request.identifier);
+    if (!slot) return;
+    Notifications.clearLastNotificationResponseAsync().catch(() => {});
+    router.navigate({ pathname: '/(client)/meals', params: { snap: slot, at: String(Date.now()) } });
+  }, [tapped]);
   return (
     <Tabs
-      tabBar={(props) => <CustomTabBar {...props} />}
+      tabBar={(props: CustomTabBarProps) => <CustomTabBar {...props} />}
+      tabBarPosition="bottom"
+      style={{ backgroundColor: T.screenBg }}
       screenOptions={{
-        headerShown: false,
+        lazy: false,
+        animationEnabled: !T.reduceMotion,
+        sceneStyle: { backgroundColor: T.screenBg },
         tabBarActiveTintColor: T.primary,
         tabBarInactiveTintColor: T.muted,
       }}
@@ -204,8 +221,8 @@ function ClientTabs() {
         name="home"
         options={{
           title: 'Menu',
-          tabBarIcon: ({ focused, color, size }) => (
-            <House size={size ?? 22} color={color} strokeWidth={focused ? 2.4 : 2} />
+          tabBarIcon: ({ focused, color }: { focused: boolean; color: string }) => (
+            <House size={22} color={color} strokeWidth={focused ? 2.4 : 2} />
           ),
         }}
       />
@@ -213,8 +230,8 @@ function ClientTabs() {
         name="meals"
         options={{
           title: 'Meals',
-          tabBarIcon: ({ focused, color, size }) => (
-            <Utensils size={size ?? 22} color={color} strokeWidth={focused ? 2.4 : 2} />
+          tabBarIcon: ({ focused, color }: { focused: boolean; color: string }) => (
+            <Utensils size={22} color={color} strokeWidth={focused ? 2.4 : 2} />
           ),
         }}
       />
@@ -222,8 +239,8 @@ function ClientTabs() {
         name="report"
         options={{
           title: 'My Progress',
-          tabBarIcon: ({ focused, color, size }) => (
-            <ChartColumn size={size ?? 22} color={color} strokeWidth={focused ? 2.4 : 2} />
+          tabBarIcon: ({ focused, color }: { focused: boolean; color: string }) => (
+            <ChartColumn size={22} color={color} strokeWidth={focused ? 2.4 : 2} />
           ),
         }}
       />
@@ -231,8 +248,8 @@ function ClientTabs() {
         name="settings"
         options={{
           title: 'Settings',
-          tabBarIcon: ({ focused, color, size }) => (
-            <Settings size={size ?? 22} color={color} strokeWidth={focused ? 2.4 : 2} />
+          tabBarIcon: ({ focused, color }: { focused: boolean; color: string }) => (
+            <Settings size={22} color={color} strokeWidth={focused ? 2.4 : 2} />
           ),
         }}
       />

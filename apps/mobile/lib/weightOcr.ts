@@ -2,6 +2,7 @@ import type { OcrResult } from 'rn-mlkit-ocr';
 
 const MIN_WEIGHT_KG = 30;
 const MAX_WEIGHT_KG = 300;
+const KG_PER_LB = 0.45359237;
 // Capture 1 OR 2 decimal places: scales show both "76.40" (→76.4) and
 // "79.75". Matching only \d{1} truncated the second decimal, so 79.75
 // was read as 79.7. Comma and dot are both accepted as the separator.
@@ -36,6 +37,9 @@ type Candidate = {
  */
 export function extractWeightCandidate(result: OcrResult): number | null {
   const candidates: Candidate[] = [];
+  const texts = result.blocks.flatMap((b) => b.lines.map((l) => l.text));
+  // A scale set to pounds: an lb label and no kg label anywhere. The unit often sits on its own line.
+  const inPounds = texts.some((t) => LB_LABEL.test(t)) && !texts.some((t) => KG_LABEL.test(t));
 
   for (const block of result.blocks) {
     for (const line of block.lines) {
@@ -45,13 +49,9 @@ export function extractWeightCandidate(result: OcrResult): number | null {
       // neighboring line's "kg" text and outrank the real weight reading.
       const nearKg = KG_LABEL.test(line.text);
 
-      // A line labeled lb/lbs/pounds is a real body-weight number, but in
-      // the wrong unit for this field (kg-only). Its digits fall inside
-      // the same 30-300 "plausible weight" range as a kg reading, so
-      // without this check a correctly-read lbs value gets silently
-      // accepted as if it were kg — same digits, badly wrong value. Drop
-      // the whole line's candidates rather than guess a conversion.
-      if (LB_LABEL.test(line.text)) continue;
+      // With both units on screen, keep the kg reading and drop the lb line.
+      const lbLine = LB_LABEL.test(line.text);
+      if (lbLine && !inPounds) continue;
 
       // Score each number by its OWN element's bounding box, not the
       // shared line box — a line can carry more than one number, and the
@@ -64,13 +64,14 @@ export function extractWeightCandidate(result: OcrResult): number | null {
           const normalized = raw.replace(',', '.');
           if (!VALID_FORMAT.test(normalized)) continue;
 
-          const value = parseFloat(normalized);
+          const read = parseFloat(normalized);
+          const value = inPounds ? Math.round(read * KG_PER_LB * 10) / 10 : read;
           if (isNaN(value) || value < MIN_WEIGHT_KG || value > MAX_WEIGHT_KG) continue;
 
           candidates.push({
             value,
             area: element.frame.width * element.frame.height,
-            nearKg,
+            nearKg: nearKg || lbLine,
             hasDecimal: normalized.includes('.'),
           });
         }

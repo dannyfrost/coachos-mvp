@@ -228,16 +228,16 @@ export default function WeightCaptureCamera({ visible, onCapture, onClose }: Pro
             <View style={styles.bottom}>
               <TouchableOpacity
                 style={[styles.capture, { backgroundColor: ok ? T.success : T.muted }]}
-                disabled={!ok || capturing}
+                disabled={capturing}
                 onPress={capture}
                 accessibilityRole="button"
-                accessibilityLabel={ok ? 'Capture scale photo' : 'Align the scale to enable capture'}
+                accessibilityLabel="Capture scale photo"
               >
                 {capturing ? (
                   <ActivityIndicator color={T.onPrimary} />
                 ) : (
                   <Text style={[styles.captureTxt, { color: T.onPrimary }]}>
-                    {ok ? 'Capture' : 'Align to enable'}
+                    {ok ? 'Capture' : 'Capture anyway'}
                   </Text>
                 )}
               </TouchableOpacity>

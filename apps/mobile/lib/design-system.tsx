@@ -9,6 +9,7 @@ import {
   Platform,
   AccessibilityInfo,
 } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ThemeContext } from './ThemeContext';
@@ -274,7 +275,8 @@ export function Card({
 }) {
   const t = useTheme();
   return (
-    <View
+    <Animated.View
+      entering={t.reduceMotion ? undefined : FadeInDown.duration(380)}
       style={[
         {
           backgroundColor: t.cardFill,
@@ -288,7 +290,7 @@ export function Card({
       ]}
     >
       {children}
-    </View>
+    </Animated.View>
   );
 }
 

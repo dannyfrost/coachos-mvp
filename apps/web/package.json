@@ -16,10 +16,12 @@
     "@supabase/ssr": "^0.10.3",
     "lucide-react": "^1.57.0",
     "next": "^14",
+    "pdfjs-dist": "^4",
     "react": "^18",
     "react-dom": "^18",
     "recharts": "^3.10.1",
-    "resend": "6.16.0"
+    "resend": "6.16.0",
+    "tesseract.js": "^5"
   },
   "devDependencies": {
     "@types/node": "^20",

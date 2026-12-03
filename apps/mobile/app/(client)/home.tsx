@@ -23,6 +23,7 @@ if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 import * as ImagePicker from 'expo-image-picker';
+import { pickPhoto } from '../../lib/pickPhoto';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
@@ -1135,13 +1136,8 @@ export default function HomeScreen() {
   };
 
   const handlePickPhoto = async () => {
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      quality: 0.8,
-    });
-    if (!result.canceled && result.assets[0]) {
-      const uri = result.assets[0].uri;
+    const uri = await pickPhoto('Meal photo');
+    if (uri) {
       setPhotoUri(uri);
       setPhotoKey(null);
       setSubmitSuccess(false);
@@ -1566,7 +1562,7 @@ export default function HomeScreen() {
       chipBg: T.amberBg,
       chipColor: T.amber,
       onTap: () => {
-        mealInputRef.current?.focus();
+        router.navigate('/(client)/meals');
       },
     },
     {
@@ -1578,13 +1574,17 @@ export default function HomeScreen() {
       chipBg: T.surfaceLow,
       chipColor: T.onSurfaceVar,
       onTap: () => {
-        handlePickPhoto();
+        router.navigate({ pathname: '/(client)/meals', params: { snap: 'next', at: String(Date.now()) } });
       },
     },
   ];
 
   const doneCount = tasks.filter((t) => t.done).length;
   const allTasksDone = doneCount === tasks.length;
+  const nextTask = tasks.find((t) => !t.done && !t.optional) ?? tasks.find((t) => !t.done);
+  // A meal is quickest to log as a photo, so both meal tasks open the camera from the big button.
+  const runNextTask = () =>
+    nextTask && (nextTask.id === 'meals' ? tasks.find((t) => t.id === 'photo')! : nextTask).onTap();
 
   const [collapsed, setCollapsed] = useState(true);
   const hasUserToggledRef = useRef(false);
@@ -1626,7 +1626,9 @@ export default function HomeScreen() {
   });
 
   const greetGradColors =
-    hour < 12
+    T.scheme === 'dark'
+      ? ([T.primaryLight, 'rgba(10,17,29,0)'] as const)
+      : hour < 12
       ? (['rgba(232,241,251,0.9)', 'rgba(247,249,251,0)'] as const)
       : hour < 17
       ? (['rgba(254,243,199,0.55)', 'rgba(247,249,251,0)'] as const)
@@ -1799,6 +1801,12 @@ export default function HomeScreen() {
                   <ChevronUp size={16} color={T.muted} />
                 </TouchableOpacity>
               </TouchableOpacity>
+            )}
+
+            {nextTask && (
+              <Btn variant="primary" onPress={runNextTask} style={{ marginBottom: 14 }}>
+                {nextTask.id === 'meals' || nextTask.id === 'photo' ? 'Next: snap your meal' : `Next: ${nextTask.label.toLowerCase()}`}
+              </Btn>
             )}
 
             {/* ── Today's Tasks Checklist + Completion Ring ── */}
@@ -2615,10 +2623,10 @@ const makeStyles = (T: Theme) =>
   // translucentCardShadow (no elevation on Android — see design-system.tsx).
   // The navy left-accent border is layered on top of that base border.
   coachCard: {
-    backgroundColor: 'rgba(255,255,255,0.72)',
+    backgroundColor: T.cardFill,
     borderRadius: 24,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.5)',
+    borderColor: T.cardBorder,
     padding: 14,
     borderLeftWidth: 3,
     borderLeftColor: T.primary,

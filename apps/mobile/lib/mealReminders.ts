@@ -14,6 +14,12 @@ export const DEFAULT_REMINDER_TIMES: Record<string, string> = {
 
 export type Reminder = { slotId: string; fireAt: Date };
 
+export const REMINDER_PREFIX = 'meal-reminder:';
+
+/** Slot key behind a tapped notification id, or null if it is not a meal reminder. */
+export const slotFromReminderId = (id: string | undefined) =>
+  id?.startsWith(REMINDER_PREFIX) ? id.slice(REMINDER_PREFIX.length) : null;
+
 /** Unlogged slots whose reminder time today is still in the future. */
 export function planReminders(
   slots: PlanSlot[],

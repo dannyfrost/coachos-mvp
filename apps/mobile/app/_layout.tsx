@@ -1,5 +1,7 @@
-import { View } from 'react-native';
-import { Stack } from 'expo-router';
+import { useRef } from 'react';
+import { PanResponder, View } from 'react-native';
+import { Stack, router, usePathname } from 'expo-router';
+import { isBackSwipe } from '../lib/swipeTabs';
 import { StatusBar } from 'expo-status-bar';
 import {
   useFonts,
@@ -30,6 +32,18 @@ export default function RootLayout() {
 
 function RootStack() {
   const T = useTheme();
+  const path = useRef('');
+  path.current = usePathname();
+  // Android's native stack has no swipe-back, so pushed screens get one here.
+  const back = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponderCapture: (_, g) =>
+        g.numberActiveTouches === 1 && isBackSwipe(path.current, g.dx, g.dy) && router.canGoBack(),
+      onPanResponderRelease: (_, g) => {
+        if (g.dx > 70 || g.vx > 0.5) router.back();
+      },
+    })
+  ).current;
   const [fontsLoaded] = useFonts({
     PublicSans_400Regular,
     PublicSans_500Medium,
@@ -43,8 +57,8 @@ function RootStack() {
   }
 
   return (
-    <>
-      <StatusBar style="auto" />
+    <View style={{ flex: 1, backgroundColor: T.screenBg }} {...back.panHandlers}>
+      <StatusBar style={T.scheme === 'dark' ? 'light' : 'dark'} />
       <Stack
         screenOptions={{
           headerShown: false,
@@ -54,6 +68,6 @@ function RootStack() {
           contentStyle: { backgroundColor: T.screenBg },
         }}
       />
-    </>
+    </View>
   );
 }

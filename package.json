@@ -22,5 +22,10 @@
   "engines": {
     "node": ">=20.0.0",
     "pnpm": ">=9.0.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "@react-navigation/material-top-tabs>@react-navigation/elements": "2.9.18"
+    }
   }
 }
