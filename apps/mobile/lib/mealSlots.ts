@@ -1,6 +1,6 @@
 /**
  * Pure helpers for the Meals tab's four plan slots
- * (breakfast / lunch / dinner / snack 1 + snack 2 => `snack` slot 1 and 2).
+ * (Meal 1 = lunch/1, Meal 2 = dinner/1, Snack 1 = snack/1, Snack 2 = snack/2; no breakfast).
  * Plans carry no slot shape today, so the default shape is the plan shape.
  */
 import type { MealType } from './mealBudget';
@@ -10,9 +10,8 @@ export type PlanSlot = { key: string; meal_type: MealType; slot: number; label: 
 export const slotKey = (meal_type: string, slot: number) => `${meal_type}:${slot}`;
 
 export const DEFAULT_PLAN_SLOTS: PlanSlot[] = [
-  { key: slotKey('breakfast', 1), meal_type: 'breakfast', slot: 1, label: 'Breakfast' },
-  { key: slotKey('lunch', 1), meal_type: 'lunch', slot: 1, label: 'Lunch' },
-  { key: slotKey('dinner', 1), meal_type: 'dinner', slot: 1, label: 'Dinner' },
+  { key: slotKey('lunch', 1), meal_type: 'lunch', slot: 1, label: 'Meal 1' },
+  { key: slotKey('dinner', 1), meal_type: 'dinner', slot: 1, label: 'Meal 2' },
   { key: slotKey('snack', 1), meal_type: 'snack', slot: 1, label: 'Snack 1' },
   { key: slotKey('snack', 2), meal_type: 'snack', slot: 2, label: 'Snack 2' },
 ];

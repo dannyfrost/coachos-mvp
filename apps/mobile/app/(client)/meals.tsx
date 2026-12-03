@@ -508,7 +508,7 @@ export default function MealsScreen() {
                     <Image source={{ uri: planUrl }} style={styles.planImage} resizeMode="contain" />
                   </TouchableOpacity>
                 ) : (
-                  <Btn variant="primary" small onPress={() => Linking.openURL(planUrl)}>
+                  <Btn variant="primary" small onPress={() => Linking.openURL(planUrl).catch(() => setPlanError('Could not open plan file. Try again.'))}>
                     Open PDF
                   </Btn>
                 )}

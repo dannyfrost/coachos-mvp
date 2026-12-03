@@ -56,6 +56,7 @@ import {
   mealKcalMap,
   mealCap,
 } from '../../lib/mealBudget';
+import { rowSlot } from '../../lib/mealSlots';
 import {
   Chip,
   IconFlame,
@@ -268,6 +269,9 @@ export default function HomeScreen() {
   const [photoKey, setPhotoKey] = useState<string | null>(null);
   const [existingPhotoKey, setExistingPhotoKey] = useState<string | null>(null);
 
+  // Second snack (slot 2) is logged from the Meals tab; track its presence so
+  // home's meal/photo tasks and ring still complete when only it is logged.
+  const [snack2, setSnack2] = useState({ meal: false, photo: false });
   const [mealEntries, setMealEntries] = useState<Record<MealType, MealEntryState>>({
     breakfast: { description: '', savedDescription: '', photoUri: null, photoKey: null, existingPhotoKey: null },
     lunch: { description: '', savedDescription: '', photoUri: null, photoKey: null, existingPhotoKey: null },
@@ -519,11 +523,18 @@ export default function HomeScreen() {
           dinner: { description: '', savedDescription: '', photoUri: null, photoKey: null, existingPhotoKey: null },
           snack: { description: '', savedDescription: '', photoUri: null, photoKey: null, existingPhotoKey: null },
         };
+        const s2 = mealsResult.data.filter(
+          (r) => r.meal_type === 'snack' && rowSlot(r) === 2
+        );
+        setSnack2({
+          meal: s2.some((r) => (r.description ?? '').trim().length > 0),
+          photo: s2.some((r) => !!r.photo_key),
+        });
         for (const row of mealsResult.data) {
           const mType = row.meal_type as MealType;
           // Slot-aware: home logs slot 1 only (Meals tab owns slot 2), so a
           // second snack row must not overwrite slot 1. Null slot = legacy 1.
-          if ((row.slot ?? 1) !== 1) continue;
+          if (rowSlot(row) !== 1) continue;
           if (loadedMap[mType]) {
             loadedMap[mType] = {
               description: row.description ?? '',
@@ -1489,9 +1500,12 @@ export default function HomeScreen() {
   const kcalLeft = computeKcalLeft(loggedMealTypes, effectiveMealCap, effectiveMealKcalMap);
 
   const mealsDone =
+    snack2.meal ||
+    snack2.photo ||
     Object.values(mealEntries).some((m) => m.description.trim().length > 0) ||
     (mealDescription.trim().length > 0 && submitSuccess);
   const photoDone =
+    snack2.photo ||
     Object.values(mealEntries).some(
       (m) => !!m.photoKey || !!m.existingPhotoKey || !!m.photoUri
     ) ||
