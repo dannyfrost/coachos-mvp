@@ -19,12 +19,14 @@
     "react": "^18",
     "react-dom": "^18",
     "recharts": "^3.10.1",
-    "resend": "6.16.0"
+    "resend": "6.16.0",
+    "web-push": "^4.0.0"
   },
   "devDependencies": {
     "@types/node": "^20",
     "@types/react": "^18",
     "@types/react-dom": "^18",
+    "@types/web-push": "^3.6.4",
     "eslint": "^8",
     "eslint-config-next": "^14",
     "typescript": "^5",
