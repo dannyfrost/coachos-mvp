@@ -15,4 +15,14 @@ describe('planReminders', () => {
     const day2 = new Date(2026, 0, 6, 0, 5, 0);
     expect(planReminders(DEFAULT_PLAN_SLOTS, new Set(), day2).map((x) => x.slotId)).toContain('lunch:1');
   });
+
+  it('uses a custom shape and skips slots with no default time', () => {
+    const slots = [
+      { key: 'breakfast:1', meal_type: 'breakfast' as const, slot: 1, label: 'B' },
+      { key: 'lunch:1', meal_type: 'lunch' as const, slot: 1, label: 'L' },
+      { key: 'snack:3', meal_type: 'snack' as const, slot: 3, label: 'S3' },
+    ];
+    const r = planReminders(slots, new Set(), new Date(2026, 0, 5, 8, 0, 0));
+    expect(r.map((x) => x.slotId)).toEqual(['breakfast:1', 'lunch:1']);
+  });
 });

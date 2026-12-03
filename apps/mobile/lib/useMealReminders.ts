@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
-import { DEFAULT_PLAN_SLOTS } from './mealSlots';
+import type { PlanSlot } from './mealSlots';
 import { planReminders } from './mealReminders';
 
 const idFor = (slotId: string) => `meal-reminder:${slotId}`;
@@ -9,10 +9,12 @@ let handlerSet = false;
 
 /**
  * Keeps local reminders in sync with which slots are logged.
+ * `slots` = the client's active plan slots (slots with no default time are skipped).
  * `loggedKeys` = slot keys with a saved photo; null until first load.
  */
-export function useMealReminders(loggedKeys: string[] | null) {
+export function useMealReminders(slots: PlanSlot[], loggedKeys: string[] | null) {
   const sig = loggedKeys ? [...loggedKeys].sort().join(',') : null;
+  const slotSig = slots.map((s) => `${s.key}=${s.label}`).join('|');
   // Local date as an effect dep: a new day re-runs the sync even if sig is unchanged.
   const day = new Date().toDateString();
   useEffect(() => {
@@ -38,17 +40,17 @@ export function useMealReminders(loggedKeys: string[] | null) {
         if (status !== 'granted' || cancelled) return;
 
         const logged = new Set(sig ? sig.split(',') : []);
-        const want = planReminders(DEFAULT_PLAN_SLOTS, logged, new Date());
+        const want = planReminders(slots, logged, new Date());
         const wantIds = new Set(want.map((w) => w.slotId));
         // Cancel logged/past slots. Scheduling uses a fixed identifier, so re-running replaces (never stacks).
-        for (const slot of DEFAULT_PLAN_SLOTS) {
+        for (const slot of slots) {
           if (!wantIds.has(slot.key)) {
             await Notifications.cancelScheduledNotificationAsync(idFor(slot.key));
           }
         }
         for (const w of want) {
           if (cancelled) continue;
-          const label = DEFAULT_PLAN_SLOTS.find((s) => s.key === w.slotId)?.label ?? '';
+          const label = slots.find((s) => s.key === w.slotId)?.label ?? '';
           await Notifications.scheduleNotificationAsync({
             identifier: idFor(w.slotId),
             content: { title: 'Repas à logger', body: `Pense à logger : ${label}` },
@@ -63,5 +65,5 @@ export function useMealReminders(loggedKeys: string[] | null) {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sig, day]);
+  }, [sig, slotSig, day]);
 }

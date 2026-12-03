@@ -243,6 +243,7 @@ export default function MealsScreen() {
 
   // Reminders follow server-confirmed logged slots; wait for first load.
   useMealReminders(
+    slots,
     loading || fetchError ? null : slots.filter((x) => !!cards[x.key]?.existingPhotoKey).map((x) => x.key)
   );
 
