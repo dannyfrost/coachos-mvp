@@ -18,10 +18,15 @@ export default async function CoachLayout({ children }: { children: React.ReactN
 
   if (!user) redirect('/login')
 
-  const [{ data: platformUser }, { data: coach }, { data: clients }] = await Promise.all([
+  const [{ data: platformUser }, { data: coach }, { data: clients }, unreadRes] = await Promise.all([
     supabase.from('platform_users').select('full_name').eq('id', user.id).single(),
     supabase.from('coaches').select('workspace_name').eq('id', user.id).single(),
     supabase.from('clients').select('id, platform_users(status)').eq('coach_id', user.id),
+    supabase
+      .from('messages')
+      .select('*', { count: 'exact', head: true })
+      .eq('recipient_id', user.id)
+      .is('read_at', null),
   ])
 
   const activeClientCount = (clients ?? []).filter(c => {
@@ -31,9 +36,11 @@ export default async function CoachLayout({ children }: { children: React.ReactN
 
   return (
     <Shell
+      coachId={user.id}
       coachName={platformUser?.full_name ?? 'Coach'}
       workspaceName={coach?.workspace_name ?? 'Workspace'}
       activeClientCount={activeClientCount}
+      initialUnread={unreadRes.count ?? 0}
     >
       {children}
     </Shell>
