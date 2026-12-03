@@ -19,6 +19,8 @@ import {
   useTheme,
   fontFamily,
   Btn,
+  Avatar,
+  initialsOf,
 } from '../lib/design-system';
 import { IconDoubleCheck } from '../lib/icons';
 
@@ -237,12 +239,17 @@ export default function MessagesScreen() {
           onPress={() => router.back()}
           accessibilityRole="button"
           accessibilityLabel="Go back"
+          hitSlop={8}
         >
-          <Text style={styles.backLink}>{'< Back'}</Text>
+          <Text style={styles.backLink}>{'‹'}</Text>
         </TouchableOpacity>
-        <Text style={styles.heading} numberOfLines={1}>
-          {coachName}
-        </Text>
+        <Avatar initials={initialsOf(coachName)} size={40} style={{ borderRadius: 13 }} />
+        <View style={styles.headerText}>
+          <Text style={styles.heading} numberOfLines={1}>
+            {coachName}
+          </Text>
+          <Text style={styles.onlineText}>Online</Text>
+        </View>
       </View>
 
       {fetchError && (
@@ -364,6 +371,9 @@ export default function MessagesScreen() {
           <Text style={styles.sendErrorText}>{sendError}</Text>
         )}
         <View style={styles.composerRow}>
+          <View style={styles.attachBtn} accessible accessibilityRole="button" accessibilityLabel="Attach">
+            <Text style={styles.attachPlus}>+</Text>
+          </View>
           <TextInput
             style={styles.composerInput}
             value={draft}
@@ -401,25 +411,37 @@ export default function MessagesScreen() {
 const makeStyles = (T: Theme) =>
   StyleSheet.create({
   header: {
-    paddingHorizontal: 20,
+    paddingHorizontal: 16,
     paddingTop: 52,
-    paddingBottom: 16,
+    paddingBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
     borderBottomWidth: 1,
-    borderBottomColor: T.border,
-    backgroundColor: 'transparent',
+    borderBottomColor: T.glassBorder,
+    backgroundColor: T.glassFill,
   },
   backLink: {
-    fontSize: 15,
-    fontFamily: fontFamily.bodySemiBold,
-    fontWeight: '600',
+    fontSize: 32,
+    lineHeight: 34,
+    fontFamily: fontFamily.bodyRegular,
     color: T.primary,
-    marginBottom: 8,
+    paddingRight: 2,
+  },
+  headerText: {
+    flex: 1,
   },
   heading: {
-    fontSize: 22,
+    fontSize: 17,
     fontFamily: fontFamily.headingExtraBold,
     fontWeight: '800',
     color: T.onSurface,
+  },
+  onlineText: {
+    fontSize: 12,
+    fontFamily: fontFamily.bodyMedium,
+    color: T.success,
+    marginTop: 1,
   },
   loadingContainer: {
     flex: 1,
@@ -504,19 +526,19 @@ const makeStyles = (T: Theme) =>
     alignItems: 'flex-start',
   },
   bubble: {
-    borderRadius: 16,
+    borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 10,
   },
   bubbleMine: {
     backgroundColor: T.primary,
-    borderBottomRightRadius: 4,
+    borderBottomRightRadius: 5,
   },
   bubbleTheirs: {
-    backgroundColor: T.surfaceLow,
-    borderBottomLeftRadius: 4,
+    backgroundColor: T.cardFill,
+    borderBottomLeftRadius: 5,
     borderWidth: 1,
-    borderColor: T.border,
+    borderColor: T.glassBorder,
   },
   bubbleText: {
     fontSize: 15,
@@ -557,8 +579,8 @@ const makeStyles = (T: Theme) =>
     paddingTop: 10,
     paddingBottom: Platform.OS === 'ios' ? 16 : 12,
     borderTopWidth: 1,
-    borderTopColor: T.border,
-    backgroundColor: T.surface,
+    borderTopColor: T.glassBorder,
+    backgroundColor: T.glassFill,
   },
   composerRow: {
     flexDirection: 'row',
@@ -568,7 +590,9 @@ const makeStyles = (T: Theme) =>
   composerInput: {
     flex: 1,
     backgroundColor: T.surfaceLow,
-    borderRadius: 20,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: T.glassBorder,
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 10,
@@ -576,11 +600,27 @@ const makeStyles = (T: Theme) =>
     fontFamily: fontFamily.bodyRegular,
     color: T.onSurface,
     maxHeight: 100,
-    minHeight: 40,
+    minHeight: 44,
+  },
+  attachBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: T.surfaceLow,
+    borderWidth: 1,
+    borderColor: T.glassBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  attachPlus: {
+    fontSize: 24,
+    lineHeight: 26,
+    color: T.muted,
+    fontFamily: fontFamily.bodyRegular,
   },
   sendBtn: {
-    borderRadius: 20,
-    minHeight: 40,
+    borderRadius: 22,
+    minHeight: 44,
     justifyContent: 'center',
     paddingHorizontal: 16,
   },
