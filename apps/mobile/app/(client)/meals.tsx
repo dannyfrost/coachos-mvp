@@ -34,6 +34,7 @@ import {
 import { notify } from '../../lib/haptics';
 import CompletionRing from '../../components/CompletionRing';
 import { DEFAULT_PLAN_SLOTS, completionCount, rowSlot, slotKey } from '../../lib/mealSlots';
+import { useMealReminders } from '../../lib/useMealReminders';
 import {
   MealType,
   PlanMealBudget,
@@ -234,6 +235,11 @@ export default function MealsScreen() {
       setLoading(false);
     }
   }, [todayISO]);
+
+  // Reminders follow server-confirmed logged slots; wait for first load.
+  useMealReminders(
+    loading || fetchError ? null : SLOTS.filter((x) => !!cards[x.key].existingPhotoKey).map((x) => x.key)
+  );
 
   const [refreshing, setRefreshing] = useState(false);
   const onRefresh = useCallback(async () => {

@@ -1,0 +1,13 @@
+import { DEFAULT_PLAN_SLOTS } from '../mealSlots';
+import { planReminders } from '../mealReminders';
+
+describe('planReminders', () => {
+  const now = new Date(2026, 0, 5, 12, 0, 0); // local 12:00
+  it('omits logged + past slots, keeps future unlogged with correct fireAt', () => {
+    const r = planReminders(DEFAULT_PLAN_SLOTS, new Set(['dinner:1']), now);
+    // snack:1 11:00 is past, dinner logged -> lunch 13:00 + snack:2 17:00
+    expect(r.map((x) => x.slotId)).toEqual(['lunch:1', 'snack:2']);
+    expect(r[0].fireAt).toEqual(new Date(2026, 0, 5, 13, 0, 0));
+    expect(r[1].fireAt).toEqual(new Date(2026, 0, 5, 17, 0, 0));
+  });
+});
