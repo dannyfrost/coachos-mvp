@@ -201,7 +201,7 @@ export default function SettingsClient(initial: Props) {
 
         {error && <p style={{ color: T.red, fontSize: 13, marginBottom: 12 }}>{error}</p>}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Btn type="submit" disabled={saving}>
+          <Btn type="submit" disabled={saving} pending={saving}>
             {saving ? 'Saving…' : 'Save Settings'}
           </Btn>
           {saved && <span style={{ fontSize: 13, color: T.success, fontWeight: 600 }}>Saved</span>}

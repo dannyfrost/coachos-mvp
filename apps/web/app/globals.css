@@ -241,3 +241,59 @@ html, body {
     }
   }
 }
+
+/* Native-polish motion. transform/opacity only; resting state is always the
+   fully visible one, so first paint is complete even if animation never runs. */
+.btn {
+  position: relative;
+}
+@media (hover: hover) {
+  .btn:not(:disabled):hover {
+    transform: translateY(-1px);
+  }
+}
+.btn:not(:disabled):active {
+  transform: scale(0.98);
+}
+.btn[aria-busy='true'] {
+  cursor: progress !important;
+}
+.btn-spin {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  vertical-align: -2px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn-spin {
+    animation: btn-spin 0.7s linear infinite;
+  }
+  .enter {
+    animation: enter-up 200ms cubic-bezier(0.23, 1, 0.32, 1) both;
+  }
+  @keyframes btn-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes enter-up {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn:hover,
+  .btn:active {
+    transform: none !important;
+  }
+  .btn-spin {
+    border-right-color: currentColor;
+    opacity: 0.6;
+  }
+}

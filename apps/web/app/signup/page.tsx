@@ -164,7 +164,7 @@ export default function SignupPage() {
           />
         </div>
 
-        <Btn type="submit" full disabled={loading}>
+        <Btn type="submit" full disabled={loading} pending={loading}>
           {loading ? 'Creating account...' : 'Create account'}
         </Btn>
       </form>

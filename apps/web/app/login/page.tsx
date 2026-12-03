@@ -101,7 +101,7 @@ export default function LoginPage() {
             style={inputStyle}
           />
         </div>
-        <Btn type="submit" full disabled={loading}>
+        <Btn type="submit" full disabled={loading} pending={loading}>
           {loading ? 'Signing in...' : 'Sign in'}
         </Btn>
         <div style={{ marginTop: 20, textAlign: 'center', fontSize: 13, color: T.muted }}>

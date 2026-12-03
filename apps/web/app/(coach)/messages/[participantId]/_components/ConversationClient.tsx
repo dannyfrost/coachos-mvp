@@ -155,7 +155,7 @@ export default function ConversationClient({
             color: T.onSurface,
           }}
         />
-        <Btn type="submit" disabled={sending || !draft.trim()}>
+        <Btn type="submit" disabled={!draft.trim()} pending={sending}>
           {sending ? 'Sending…' : 'Send'}
         </Btn>
       </form>

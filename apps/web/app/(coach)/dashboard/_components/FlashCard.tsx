@@ -208,7 +208,7 @@ export default function FlashCard({
             }}
           />
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 6 }}>
-            <Btn small variant="secondary" onClick={handleSaveNotes} disabled={notesSaving || notesValue === (card.notes ?? '')}>
+            <Btn small variant="secondary" onClick={handleSaveNotes} disabled={notesValue === (card.notes ?? '')} pending={notesSaving}>
               {notesSaving ? 'Saving...' : 'Save note'}
             </Btn>
             {notesSaved && <span style={{ fontSize: 11, color: T.success, fontWeight: 600 }}>Saved</span>}
@@ -221,7 +221,7 @@ export default function FlashCard({
               Open file
             </Btn>
           </a>
-          <Btn small variant="secondary" onClick={handleRefresh} disabled={loading} style={{ flex: 1 }}>
+          <Btn small variant="secondary" onClick={handleRefresh} disabled={loading} pending={loading} style={{ flex: 1 }}>
             {loading ? 'Refreshing...' : 'Refresh'}
           </Btn>
         </div>

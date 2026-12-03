@@ -243,12 +243,12 @@ export default function ClientProfileClient({
             <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
               <StatusWord status={displayStatus} />
               {displayStatus === 'active' && (
-                <Btn small variant="danger" onClick={handlePause} disabled={actionLoading}>
+                <Btn small variant="danger" onClick={handlePause} disabled={actionLoading} pending={actionLoading}>
                   {actionLoading ? '...' : 'Pause'}
                 </Btn>
               )}
               {displayStatus === 'paused' && (
-                <Btn small variant="success" onClick={handleUnpause} disabled={actionLoading}>
+                <Btn small variant="success" onClick={handleUnpause} disabled={actionLoading} pending={actionLoading}>
                   {actionLoading ? '...' : 'Unpause'}
                 </Btn>
               )}
@@ -258,7 +258,7 @@ export default function ClientProfileClient({
                 </Btn>
               )}
               {displayStatus === 'deactivated' && (
-                <Btn small variant="success" onClick={handleReactivate} disabled={actionLoading}>
+                <Btn small variant="success" onClick={handleReactivate} disabled={actionLoading} pending={actionLoading}>
                   {actionLoading ? '...' : 'Reactivate'}
                 </Btn>
               )}
@@ -270,7 +270,7 @@ export default function ClientProfileClient({
                 This marks the client as deactivated. Their data is preserved and they can be reactivated anytime. Confirm?
               </span>
               <div style={{ display: 'flex', gap: 8 }}>
-                <Btn small variant="danger" onClick={handleDeactivate} disabled={actionLoading}>
+                <Btn small variant="danger" onClick={handleDeactivate} disabled={actionLoading} pending={actionLoading}>
                   {actionLoading ? '...' : 'Confirm Deactivate'}
                 </Btn>
                 <Btn small variant="secondary" onClick={() => setConfirmingDeactivate(false)} disabled={actionLoading}>
@@ -331,7 +331,7 @@ export default function ClientProfileClient({
                   }}
                 />
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
-                  <Btn small variant="secondary" onClick={handleSaveNotes} disabled={notesSaving}>
+                  <Btn small variant="secondary" onClick={handleSaveNotes} disabled={notesSaving} pending={notesSaving}>
                     {notesSaving ? 'Saving…' : 'Save notes'}
                   </Btn>
                   {notesSaved && <span style={{ fontSize: 12, color: T.success, fontWeight: 600 }}>Saved ✓</span>}

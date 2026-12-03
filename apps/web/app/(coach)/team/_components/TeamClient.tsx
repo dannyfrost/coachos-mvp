@@ -146,7 +146,7 @@ function InviteModal({
             </div>
             {error && <p style={{ color: T.red, fontSize: 13, marginBottom: 12 }}>{error}</p>}
             <div style={{ display: 'flex', gap: 8 }}>
-              <Btn type="submit" disabled={loading} style={{ flex: 1 }}>
+              <Btn type="submit" disabled={loading} pending={loading} style={{ flex: 1 }}>
                 {loading ? 'Sending…' : 'Send Invite'}
               </Btn>
               <Btn variant="secondary" onClick={onClose} style={{ flex: 1 }}>
@@ -217,7 +217,7 @@ function ManageClientsModal({
             staffMember.assignedClients.map(c => (
               <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '6px 0' }}>
                 <span style={{ fontSize: 13, color: T.onSurface }}>{c.name}</span>
-                <Btn small variant="danger" onClick={() => handleRemove(c.id)} disabled={loading}>
+                <Btn small variant="danger" onClick={() => handleRemove(c.id)} disabled={loading} pending={loading}>
                   Remove
                 </Btn>
               </div>
@@ -234,7 +234,7 @@ function ManageClientsModal({
                 </option>
               ))}
             </select>
-            <Btn small onClick={handleAssign} disabled={loading}>
+            <Btn small onClick={handleAssign} disabled={loading} pending={loading}>
               Add
             </Btn>
           </div>
@@ -354,7 +354,7 @@ function RoleFormModal({
           </div>
           {error && <p style={{ color: T.red, fontSize: 13, marginBottom: 12 }}>{error}</p>}
           <div style={{ display: 'flex', gap: 8 }}>
-            <Btn type="submit" disabled={saving} style={{ flex: 1 }}>
+            <Btn type="submit" disabled={saving} pending={saving} style={{ flex: 1 }}>
               {saving ? 'Saving…' : 'Save'}
             </Btn>
             <Btn variant="secondary" onClick={onClose} style={{ flex: 1 }}>
@@ -513,7 +513,7 @@ export default function TeamClient({ staff, activeClients, roles: initialRoles }
                 <Btn small variant="secondary" onClick={() => setManageStaff(s)}>
                   Clients
                 </Btn>
-                <Btn small variant={s.status === 'active' ? 'danger' : 'success'} onClick={() => handleToggleStatus(s)} disabled={statusLoading === s.id}>
+                <Btn small variant={s.status === 'active' ? 'danger' : 'success'} onClick={() => handleToggleStatus(s)} disabled={statusLoading === s.id} pending={statusLoading === s.id}>
                   {s.status === 'active' ? 'Disable' : 'Enable'}
                 </Btn>
               </div>

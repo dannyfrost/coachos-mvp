@@ -65,7 +65,7 @@ export function Card({
   style?: React.CSSProperties
 }) {
   return (
-    <div style={{ background: T.white, borderRadius: 12, border: `1px solid ${T.border}`, padding: 20, ...style }}>
+    <div className="enter" style={{ background: T.white, borderRadius: 12, border: `1px solid ${T.border}`, padding: 20, ...style }}>
       {children}
     </div>
   )
@@ -169,6 +169,7 @@ export function Btn({
   small,
   full,
   disabled,
+  pending,
   type = 'button',
   style = {},
 }: {
@@ -178,6 +179,8 @@ export function Btn({
   small?: boolean
   full?: boolean
   disabled?: boolean
+  // Shows a spinner and blocks clicks while an async action runs.
+  pending?: boolean
   type?: 'button' | 'submit'
   style?: React.CSSProperties
 }) {
@@ -195,22 +198,25 @@ export function Btn({
   return (
     <button
       type={type}
+      className="btn"
       onClick={onClick}
-      disabled={disabled}
+      disabled={disabled || pending}
+      aria-busy={pending || undefined}
       style={{
         padding: small ? '5px 12px' : '8px 16px',
         borderRadius: 8,
-        cursor: disabled ? 'not-allowed' : 'pointer',
+        cursor: disabled && !pending ? 'not-allowed' : 'pointer',
         fontFamily: font.body,
         fontWeight: 600,
         fontSize: small ? 12 : 13,
         width: full ? '100%' : undefined,
-        opacity: disabled ? 0.5 : 1,
-        transition: 'all 0.15s',
+        opacity: pending ? 0.75 : disabled ? 0.5 : 1,
+        transition: 'transform 0.18s cubic-bezier(0.23,1,0.32,1), opacity 0.15s, background 0.15s',
         ...variants[variant],
         ...style,
       }}
     >
+      {pending && <span className="btn-spin" aria-hidden="true" />}
       {children}
     </button>
   )

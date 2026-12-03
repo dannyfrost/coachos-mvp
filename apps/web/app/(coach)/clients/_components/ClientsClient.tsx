@@ -150,7 +150,7 @@ function InviteModal({ onClose }: { onClose: () => void }) {
               />
             </div>
             {error && <p style={{ fontSize: 13, color: T.red, marginBottom: 12 }}>{error}</p>}
-            <Btn type="submit" full disabled={loading}>
+            <Btn type="submit" full disabled={loading} pending={loading}>
               {loading ? 'Sending…' : 'Send Invite'}
             </Btn>
           </form>
@@ -314,6 +314,7 @@ export default function ClientsClient({ clients }: { clients: ClientRow[] }) {
             return (
               <div
                 key={c.id}
+                className="enter"
                 style={{
                   display: 'grid',
                   gridTemplateColumns: '2fr 1fr 1fr 80px 1fr 1fr 170px',
@@ -358,12 +359,12 @@ export default function ClientsClient({ clients }: { clients: ClientRow[] }) {
                     </Btn>
                   </a>
                   {status === 'deactivated' ? (
-                    <Btn small variant="success" onClick={() => handleReactivate(c.id)} disabled={isLoading}>
+                    <Btn small variant="success" onClick={() => handleReactivate(c.id)} disabled={isLoading} pending={isLoading}>
                       {isLoading ? '…' : 'Reactivate'}
                     </Btn>
                   ) : confirmingId === c.id ? (
                     <div style={{ display: 'flex', gap: 4 }}>
-                      <Btn small variant="danger" onClick={() => handleDeactivate(c.id)} disabled={isLoading}>
+                      <Btn small variant="danger" onClick={() => handleDeactivate(c.id)} disabled={isLoading} pending={isLoading}>
                         {isLoading ? '…' : 'Confirm'}
                       </Btn>
                       <Btn small variant="secondary" onClick={() => setConfirmingId(null)} disabled={isLoading}>

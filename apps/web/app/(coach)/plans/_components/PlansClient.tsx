@@ -169,7 +169,7 @@ function FileControls({ plan, canUpload, onUpdated }: { plan: PlanRow; canUpload
     <div>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
         {file && (
-          <Btn small variant="ghost" onClick={handleDownload} disabled={downloading}>
+          <Btn small variant="ghost" onClick={handleDownload} disabled={downloading} pending={downloading}>
             {downloading ? '...' : `📎 ${file.filename}`}
           </Btn>
         )}
@@ -389,7 +389,7 @@ function PlanFormModal({
           </label>
           {error && <p style={{ color: T.red, fontSize: 13, marginBottom: 12 }}>{error}</p>}
           <div style={{ display: 'flex', gap: 8 }}>
-            <Btn type="submit" disabled={saving} style={{ flex: 1 }}>
+            <Btn type="submit" disabled={saving} pending={saving} style={{ flex: 1 }}>
               {saving ? 'Saving…' : 'Save'}
             </Btn>
             <Btn variant="secondary" onClick={onClose} style={{ flex: 1 }}>
@@ -471,7 +471,7 @@ function AssignModal({
             </p>
             {error && <p style={{ color: T.red, fontSize: 13, marginBottom: 12 }}>{error}</p>}
             <div style={{ display: 'flex', gap: 8 }}>
-              <Btn onClick={doReplace} disabled={loading} style={{ flex: 1 }}>
+              <Btn onClick={doReplace} disabled={loading} pending={loading} style={{ flex: 1 }}>
                 {loading ? 'Replacing…' : 'Replace'}
               </Btn>
               <Btn variant="secondary" onClick={onClose} style={{ flex: 1 }}>
@@ -493,7 +493,7 @@ function AssignModal({
             </div>
             {error && <p style={{ color: T.red, fontSize: 13, marginBottom: 12 }}>{error}</p>}
             <div style={{ display: 'flex', gap: 8 }}>
-              <Btn onClick={doAssign} disabled={loading || !clientId} style={{ flex: 1 }}>
+              <Btn onClick={doAssign} disabled={!clientId} pending={loading} style={{ flex: 1 }}>
                 {loading ? 'Assigning…' : 'Assign'}
               </Btn>
               <Btn variant="secondary" onClick={onClose} style={{ flex: 1 }}>
