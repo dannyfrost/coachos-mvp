@@ -9,6 +9,7 @@ import {
   Linking,
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
+import { ArrowDown, ArrowUp } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { createMobileSupabaseClient } from '@coaching/supabase/mobile';
 import WeightTrendChart from '../../components/WeightTrendChart';
@@ -240,8 +241,13 @@ export default function ReportScreen() {
             </View>
             {weightDelta !== null && (
               <View style={[styles.deltaPill, weightDelta > 0 && { backgroundColor: T.redBg }]}>
+                {weightDelta <= 0 ? (
+                  <ArrowDown size={12} color={T.success} strokeWidth={2.5} accessibilityLabel="Down" />
+                ) : (
+                  <ArrowUp size={12} color={T.red} strokeWidth={2.5} accessibilityLabel="Up" />
+                )}
                 <Text style={[styles.deltaText, weightDelta > 0 && { color: T.red }]}>
-                  {weightDelta <= 0 ? '▼' : '▲'} {Math.abs(weightDelta).toFixed(1)} kg since first log
+                  {Math.abs(weightDelta).toFixed(1)} kg since first log
                 </Text>
               </View>
             )}
@@ -412,6 +418,9 @@ const makeStyles = (T: Theme) =>
   bigUnit: { fontSize: 14, fontFamily: fontFamily.bodyMedium, color: T.muted },
   deltaPill: {
     alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     backgroundColor: T.successBg,
     borderRadius: 999,
     paddingHorizontal: 10,

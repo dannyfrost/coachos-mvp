@@ -8,7 +8,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { Tabs } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { ChartColumn, House, Settings, Utensils } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Theme, useTheme, fontFamily, translucentCardShadow, GlassSurface } from '../../lib/design-system';
 import { selection } from '../../lib/haptics';
@@ -209,11 +209,7 @@ function ClientTabs() {
         options={{
           title: 'Menu',
           tabBarIcon: ({ focused, color, size }) => (
-            <Ionicons
-              name={focused ? 'home' : 'home-outline'}
-              size={size ?? 22}
-              color={color}
-            />
+            <House size={size ?? 22} color={color} strokeWidth={focused ? 2.4 : 2} />
           ),
         }}
       />
@@ -222,11 +218,7 @@ function ClientTabs() {
         options={{
           title: 'Meals',
           tabBarIcon: ({ focused, color, size }) => (
-            <Ionicons
-              name={focused ? 'restaurant' : 'restaurant-outline'}
-              size={size ?? 22}
-              color={color}
-            />
+            <Utensils size={size ?? 22} color={color} strokeWidth={focused ? 2.4 : 2} />
           ),
         }}
       />
@@ -235,11 +227,7 @@ function ClientTabs() {
         options={{
           title: 'My Progress',
           tabBarIcon: ({ focused, color, size }) => (
-            <Ionicons
-              name={focused ? 'stats-chart' : 'stats-chart-outline'}
-              size={size ?? 22}
-              color={color}
-            />
+            <ChartColumn size={size ?? 22} color={color} strokeWidth={focused ? 2.4 : 2} />
           ),
         }}
       />
@@ -248,11 +236,7 @@ function ClientTabs() {
         options={{
           title: 'Settings',
           tabBarIcon: ({ focused, color, size }) => (
-            <Ionicons
-              name={focused ? 'settings' : 'settings-outline'}
-              size={size ?? 22}
-              color={color}
-            />
+            <Settings size={size ?? 22} color={color} strokeWidth={focused ? 2.4 : 2} />
           ),
         }}
       />

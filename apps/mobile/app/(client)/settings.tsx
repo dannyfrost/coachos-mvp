@@ -10,7 +10,8 @@ import {
   StyleSheet,
 } from 'react-native';
 import { router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Reanimated, { FadeIn } from 'react-native-reanimated';
+import { ChevronRight } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { createMobileSupabaseClient } from '@coaching/supabase/mobile';
 import {
@@ -30,6 +31,7 @@ import {
 import { Chip } from '../../lib/icons';
 import { ThemeContext } from '../../lib/ThemeContext';
 import type { ThemePref } from '../../lib/themePreference';
+import { notify, Haptics } from '../../lib/haptics';
 import { computeStreak, fmtDateShort, getTodayISO } from '../../lib/stats';
 
 type SubRow = {
@@ -186,6 +188,11 @@ export default function SettingsScreen() {
     setEditingProfile(true);
   };
 
+  const failProfile = (message: string) => {
+    setProfileError(message);
+    notify(Haptics.NotificationFeedbackType.Error);
+  };
+
   const handleSaveProfile = async () => {
     setProfileError(null);
 
@@ -193,7 +200,7 @@ export default function SettingsScreen() {
     if (editAge.trim()) {
       const n = parseInt(editAge, 10);
       if (isNaN(n) || n < 1 || n > 120) {
-        setProfileError('Age must be between 1 and 120.');
+        failProfile('Age must be between 1 and 120.');
         return;
       }
       parsedAge = n;
@@ -203,7 +210,7 @@ export default function SettingsScreen() {
     if (editHeight.trim()) {
       const h = parseInt(editHeight, 10);
       if (isNaN(h) || h < 50 || h > 250) {
-        setProfileError('Height must be between 50 and 250 cm.');
+        failProfile('Height must be between 50 and 250 cm.');
         return;
       }
       parsedHeight = h;
@@ -219,7 +226,7 @@ export default function SettingsScreen() {
       });
 
       if (error) {
-        setProfileError('Could not save. Try again.');
+        failProfile('Could not save. Try again.');
         return;
       }
 
@@ -227,8 +234,9 @@ export default function SettingsScreen() {
       setClientHeight(parsedHeight ?? null);
       setConditionNotes(editConditions.trim() || null);
       setEditingProfile(false);
+      notify();
     } catch {
-      setProfileError('Network error. Check your connection and try again.');
+      failProfile('Network error. Check your connection and try again.');
     } finally {
       setSavingProfile(false);
     }
@@ -320,7 +328,7 @@ export default function SettingsScreen() {
                   <Text style={styles.settingsRowLabel}>Coach</Text>
                   <Text style={styles.rowSub}>{coachName}</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={T.muted} />
+                <ChevronRight size={18} color={T.muted} />
               </TouchableOpacity>
               <View style={styles.infoDivider} />
               <View style={styles.settingsRow}>
@@ -396,7 +404,9 @@ export default function SettingsScreen() {
                   />
 
                   {profileError !== null && (
-                    <Text style={styles.profileError}>{profileError}</Text>
+                    <Reanimated.Text entering={FadeIn.duration(180)} style={styles.profileError}>
+                      {profileError}
+                    </Reanimated.Text>
                   )}
 
                   <View style={styles.editButtonRow}>
@@ -535,7 +545,7 @@ export default function SettingsScreen() {
                 <View style={styles.infoCol}>
                   <Text style={styles.settingsRowLabel}>Change Password</Text>
                 </View>
-                <Ionicons name="chevron-forward" size={18} color={T.muted} />
+                <ChevronRight size={18} color={T.muted} />
               </TouchableOpacity>
             </Card>
 

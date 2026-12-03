@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@coaching/supabase/browser'
 import { T, font, Btn } from '../../../../../lib/design-system'
 
@@ -90,8 +91,9 @@ export default function ConversationClient({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       <div style={{ padding: '14px 28px', borderBottom: `1px solid ${T.border}`, background: T.white }}>
-        <a href="/messages" style={{ fontSize: 12, color: T.primary, textDecoration: 'none', fontWeight: 600 }}>
-          ← Back to Messages
+        <a href="/messages" style={{ fontSize: 12, color: T.primary, textDecoration: 'none', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+          <ArrowLeft size={14} aria-hidden />
+          Back to Messages
         </a>
         <div style={{ fontFamily: font.heading, fontWeight: 800, fontSize: 16, color: T.onSurface, marginTop: 4 }}>{participantName}</div>
       </div>

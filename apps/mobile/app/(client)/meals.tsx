@@ -16,7 +16,7 @@ import {
   Linking,
 } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { Ionicons } from '@expo/vector-icons';
+import { Check, Image as ImageIcon, Pencil } from 'lucide-react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { createMobileSupabaseClient } from '@coaching/supabase/mobile';
@@ -111,7 +111,7 @@ export default function MealsScreen() {
   const animFor = (k: string) => (successAnimRefs.current[k] ??= new Animated.Value(0));
 
   const playSuccessAnim = (type: string) => {
-    notify(); // success haptic paired with the "Saved ✓" confirmation
+    notify(); // success haptic paired with the "Saved" confirmation
     const anim = animFor(type);
     anim.setValue(0);
     Animated.sequence([
@@ -585,7 +585,7 @@ export default function MealsScreen() {
                         />
                       ) : (
                         <View style={styles.photoChip}>
-                          <Ionicons name="image" size={16} color={T.onSurfaceVar} />
+                          <ImageIcon size={16} color={T.onSurfaceVar} />
                           <Text style={styles.photoChipText}>Photo added</Text>
                         </View>
                       )}
@@ -595,7 +595,7 @@ export default function MealsScreen() {
                         accessibilityRole="button"
                         accessibilityLabel={`Edit ${label.toLowerCase()} photo`}
                       >
-                        <Ionicons name="pencil" size={15} color={T.primary} />
+                        <Pencil size={15} color={T.primary} />
                         <Text style={styles.editPhotoButtonText}>Edit</Text>
                       </TouchableOpacity>
                     </View>
@@ -630,14 +630,27 @@ export default function MealsScreen() {
                     )}
                   </Btn>
 
-                  <Animated.Text
+                  <Animated.View
                     style={[
-                      styles.successText,
-                      { opacity: animFor(type) },
+                      styles.successRow,
+                      {
+                        opacity: animFor(type),
+                        transform: [
+                          {
+                            scale: T.reduceMotion
+                              ? 1
+                              : animFor(type).interpolate({
+                                  inputRange: [0, 1],
+                                  outputRange: [0.9, 1],
+                                }),
+                          },
+                        ],
+                      },
                     ]}
                   >
-                    Saved ✓
-                  </Animated.Text>
+                    <Check size={16} color={T.success} strokeWidth={2.5} />
+                    <Text style={styles.successText}>Saved</Text>
+                  </Animated.View>
                 </View>
               </Card>
               );
@@ -844,6 +857,11 @@ const makeStyles = (T: Theme) =>
   },
   saveButton: {
     alignSelf: 'flex-start',
+  },
+  successRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   successText: {
     color: T.success,

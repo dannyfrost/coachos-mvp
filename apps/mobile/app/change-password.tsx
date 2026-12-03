@@ -11,6 +11,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { router } from 'expo-router';
+import { Check, ChevronLeft } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { createMobileSupabaseClient } from '@coaching/supabase/mobile';
 import {
@@ -98,8 +99,10 @@ export default function ChangePasswordScreen() {
           onPress={() => router.back()}
           accessibilityRole="button"
           accessibilityLabel="Go back"
+          style={styles.backRow}
         >
-          <Text style={styles.backLink}>{'< Back'}</Text>
+          <ChevronLeft size={18} color={T.primary} />
+          <Text style={styles.backLink}>Back</Text>
         </TouchableOpacity>
         <Text style={styles.heading} numberOfLines={1}>
           Change Password
@@ -149,7 +152,10 @@ export default function ChangePasswordScreen() {
           )}
 
           {passwordSuccess && (
-            <Text style={styles.successText}>Password updated ✓</Text>
+            <View style={styles.successRow}>
+              <Check size={16} color={T.success} strokeWidth={2.5} />
+              <Text style={styles.successText}>Password updated</Text>
+            </View>
           )}
 
           <Btn
@@ -182,12 +188,17 @@ const makeStyles = (T: Theme) =>
     borderBottomColor: T.border,
     backgroundColor: 'transparent',
   },
+  backRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    marginBottom: 8,
+  },
   backLink: {
     fontSize: 15,
     fontFamily: fontFamily.bodySemiBold,
     fontWeight: '600',
     color: T.primary,
-    marginBottom: 8,
   },
   heading: {
     fontSize: 22,
@@ -218,6 +229,11 @@ const makeStyles = (T: Theme) =>
     fontFamily: fontFamily.bodySemiBold,
     fontSize: 14,
     fontWeight: '600',
+  },
+  successRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     marginTop: 10,
   },
   saveButton: {

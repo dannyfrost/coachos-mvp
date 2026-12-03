@@ -297,3 +297,20 @@ html, body {
     opacity: 0.6;
   }
 }
+
+/* Modal entry only (no exit). Reduced motion keeps just the backdrop fade. */
+.modal-backdrop {
+  animation: modal-fade 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+@keyframes modal-fade {
+  from { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .modal-panel {
+    animation: modal-scale 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  @keyframes modal-scale {
+    from { transform: scale(0.96); }
+  }
+}

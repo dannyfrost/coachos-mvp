@@ -26,7 +26,8 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import Reanimated, { FadeIn } from 'react-native-reanimated';
+import { Camera, Check, ChevronDown, ChevronUp, Image as ImageIcon, Pencil } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { createMobileSupabaseClient } from '@coaching/supabase/mobile';
 import {
@@ -46,7 +47,7 @@ import {
   TAB_BAR_CLEARANCE,
 } from '../../lib/design-system';
 import { SkeletonGroup, Pulse } from '../../components/Skeleton';
-import { selection, notify } from '../../lib/haptics';
+import { selection, notify, Haptics } from '../../lib/haptics';
 import {
   MEAL_TYPE_ORDER,
   MealType,
@@ -290,7 +291,7 @@ export default function HomeScreen() {
   const submitSuccessAnim = useRef(new Animated.Value(0)).current;
   useEffect(() => {
     if (!submitSuccess) return;
-    notify(); // success haptic paired with the "Logged ✓" confirmation
+    notify(); // success haptic paired with the "Logged" confirmation
     submitSuccessAnim.setValue(0);
     Animated.sequence([
       Animated.timing(submitSuccessAnim, { toValue: 1, duration: 200, useNativeDriver: true }),
@@ -1156,6 +1157,11 @@ export default function HomeScreen() {
     }
   };
 
+  const failSubmit = (message: string) => {
+    setSubmitError(message);
+    notify(Haptics.NotificationFeedbackType.Error);
+  };
+
   const handleSubmit = async () => {
     // Duplicate-submit guard: a double-tap (or a tap while the previous
     // submit's async upload/RPC is still running) must not fire twice.
@@ -1173,22 +1179,22 @@ export default function HomeScreen() {
       !!weightOcrState.retainedPhotoUri || !!existingWeightPhotoKey;
     const weightErr = weightSubmitError(weight, hasWeightPhotoEvidence);
     if (weightErr) {
-      setSubmitError(weightErr);
+      failSubmit(weightErr);
       return;
     }
 
     if (steps.trim()) {
       if (steps.includes('.')) {
-        setSubmitError('Steps must be a whole number.');
+        failSubmit('Steps must be a whole number.');
         return;
       }
       const n = parseInt(steps, 10);
       if (isNaN(n)) {
-        setSubmitError('Steps must be a whole number.');
+        failSubmit('Steps must be a whole number.');
         return;
       }
       if (n < 0 || n > 99999) {
-        setSubmitError('Steps must be between 0 and 99999.');
+        failSubmit('Steps must be between 0 and 99999.');
         return;
       }
       parsedSteps = n;
@@ -1197,23 +1203,23 @@ export default function HomeScreen() {
     if (weight.trim()) {
       const w = parseFloat(weight);
       if (isNaN(w)) {
-        setSubmitError('Enter a valid weight.');
+        failSubmit('Enter a valid weight.');
         return;
       }
       if (w < 0 || w > 999.9) {
-        setSubmitError('Weight must be between 0 and 999.9 kg.');
+        failSubmit('Weight must be between 0 and 999.9 kg.');
         return;
       }
       parsedWeight = w;
     }
 
     if (mealDescription.length > 1000) {
-      setSubmitError('Meal description is too long (max 1000 characters).');
+      failSubmit('Meal description is too long (max 1000 characters).');
       return;
     }
 
     if (questions.length > 2000) {
-      setSubmitError('Questions field is too long (max 2000 characters).');
+      failSubmit('Questions field is too long (max 2000 characters).');
       return;
     }
 
@@ -1224,7 +1230,7 @@ export default function HomeScreen() {
       !!existingPhotoKey;
 
     if (hasMealContent && !selectedMealType) {
-      setSubmitError('Select which meal this is before saving.');
+      failSubmit('Select which meal this is before saving.');
       return;
     }
 
@@ -1234,7 +1240,7 @@ export default function HomeScreen() {
     try {
       if (selectedMealType && photoUri && !photoKey) {
         if (!coachId || !userId || !session) {
-          setSubmitError('Photo upload failed. Try again or remove the photo.');
+          failSubmit('Photo upload failed. Try again or remove the photo.');
           setSubmitting(false);
           return;
         }
@@ -1258,7 +1264,7 @@ export default function HomeScreen() {
         });
 
         if (!urlRes.ok) {
-          setSubmitError('Photo upload failed. Try again or remove the photo.');
+          failSubmit('Photo upload failed. Try again or remove the photo.');
           setSubmitting(false);
           return;
         }
@@ -1275,7 +1281,7 @@ export default function HomeScreen() {
         });
 
         if (!putRes.ok) {
-          setSubmitError('Photo upload failed. Try again or remove the photo.');
+          failSubmit('Photo upload failed. Try again or remove the photo.');
           setSubmitting(false);
           return;
         }
@@ -1291,7 +1297,7 @@ export default function HomeScreen() {
       let finalWeightPhotoKey: string | null = uploadedWeightKey;
       if (!finalWeightPhotoKey && weightOcrState.retainedPhotoUri) {
         if (!coachId || !userId || !session) {
-          setSubmitError('Weight photo upload failed. Try again.');
+          failSubmit('Weight photo upload failed. Try again.');
           setSubmitting(false);
           return;
         }
@@ -1317,7 +1323,7 @@ export default function HomeScreen() {
         });
 
         if (!wUrlRes.ok) {
-          setSubmitError('Weight photo upload failed. Try again.');
+          failSubmit('Weight photo upload failed. Try again.');
           setSubmitting(false);
           return;
         }
@@ -1334,7 +1340,7 @@ export default function HomeScreen() {
         });
 
         if (!wPutRes.ok) {
-          setSubmitError('Weight photo upload failed. Try again.');
+          failSubmit('Weight photo upload failed. Try again.');
           setSubmitting(false);
           return;
         }
@@ -1442,15 +1448,15 @@ export default function HomeScreen() {
           // Refresh today log in background for summary cards
           loadData();
         } else if (dailyLogSuccess && !mealSuccess) {
-          setSubmitError(
+          failSubmit(
             'Steps and weight saved, but the meal could not be saved. Try again.'
           );
         } else if (!dailyLogSuccess && mealSuccess) {
-          setSubmitError(
+          failSubmit(
             'Meal saved, but steps and weight could not be saved. Try again.'
           );
         } else {
-          setSubmitError(
+          failSubmit(
             'Could not save your log. Check your connection and try again.'
           );
         }
@@ -1460,13 +1466,13 @@ export default function HomeScreen() {
           // Refresh today log in background for summary cards
           loadData();
         } else {
-          setSubmitError(
+          failSubmit(
             'Could not save your log. Check your connection and try again.'
           );
         }
       }
     } catch {
-      setSubmitError(
+      failSubmit(
         'Could not save your log. Check your connection and try again.'
       );
     } finally {
@@ -1760,7 +1766,7 @@ export default function HomeScreen() {
                   <Text style={styles.coachNameText}>{coachName}: </Text>
                   {latestMessage.content}
                 </Text>
-                <Ionicons name="chevron-down" size={16} color={T.muted} />
+                <ChevronDown size={16} color={T.muted} />
               </TouchableOpacity>
             )}
             {latestMessage && coachPreviewExpanded && (
@@ -1789,7 +1795,7 @@ export default function HomeScreen() {
                   accessibilityLabel="Collapse coach message preview"
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 >
-                  <Ionicons name="chevron-up" size={16} color={T.muted} />
+                  <ChevronUp size={16} color={T.muted} />
                 </TouchableOpacity>
               </TouchableOpacity>
             )}
@@ -1813,29 +1819,26 @@ export default function HomeScreen() {
                   <SectionLabel style={styles.taskSectionLabel}>
                     TODAY'S TASKS
                   </SectionLabel>
-                  <Text
-                    style={[
-                      styles.tasksSubtitle,
-                      { color: allTasksDone ? T.successMid : T.onSurface },
-                    ]}
-                  >
-                    {allTasksDone ? (
-                      <Text style={{ color: T.successMid }}>✓ All done!</Text>
-                    ) : (
-                      `${tasks.length - doneCount} task${
+                  {allTasksDone ? (
+                    <View style={styles.allDoneRow}>
+                      <Check size={15} color={T.successMid} strokeWidth={2.5} />
+                      <Text style={[styles.tasksSubtitle, { color: T.successMid }]}>All done!</Text>
+                    </View>
+                  ) : (
+                    <Text style={styles.tasksSubtitle}>
+                      {`${tasks.length - doneCount} task${
                         tasks.length - doneCount !== 1 ? 's' : ''
-                      } remaining`
-                    )}
-                  </Text>
+                      } remaining`}
+                    </Text>
+                  )}
                 </View>
                 <View style={styles.tasksHeaderRight}>
                   <CompletionRing done={doneCount} total={tasks.length} size={72} />
-                  <Ionicons
-                    name={collapsed ? 'chevron-down' : 'chevron-up'}
-                    size={18}
-                    color={T.muted}
-                    style={styles.chevronIcon}
-                  />
+                  {collapsed ? (
+                    <ChevronDown size={18} color={T.muted} style={styles.chevronIcon} />
+                  ) : (
+                    <ChevronUp size={18} color={T.muted} style={styles.chevronIcon} />
+                  )}
                 </View>
               </TouchableOpacity>
 
@@ -2015,7 +2018,7 @@ export default function HomeScreen() {
                 stepsOcrState.suggestedValue !== null &&
                 steps === String(stepsOcrState.suggestedValue) && (
                   <View style={styles.fromPhotoRow}>
-                    <Ionicons name="image" size={13} color={T.success} />
+                    <ImageIcon size={13} color={T.success} />
                     <Text style={styles.fromPhotoText}>Read {steps} from photo</Text>
                   </View>
                 )}
@@ -2123,7 +2126,7 @@ export default function HomeScreen() {
                     setSubmitSuccess(false);
                     setWeightOcrState((s) => ({ ...s, suggestedValue: null }));
                   }}
-                  placeholder={weightTypingUnlocked ? 'e.g. 72.5' : 'Photo your scale →'}
+                  placeholder={weightTypingUnlocked ? 'e.g. 72.5' : 'Take a scale photo'}
                   placeholderTextColor={T.muted}
                   keyboardType="decimal-pad"
                   returnKeyType="next"
@@ -2139,7 +2142,7 @@ export default function HomeScreen() {
                   {weightOcrBusy ? (
                     <ActivityIndicator size="small" color={T.primary} />
                   ) : (
-                    <Ionicons name="camera" size={20} color={T.primary} />
+                    <Camera size={20} color={T.primary} />
                   )}
                 </TouchableOpacity>
                 </Pulse>
@@ -2167,7 +2170,7 @@ export default function HomeScreen() {
                 weightOcrState.suggestedValue !== null &&
                 weight === String(weightOcrState.suggestedValue) && (
                   <View style={styles.fromPhotoRow}>
-                    <Ionicons name="image" size={13} color={T.success} />
+                    <ImageIcon size={13} color={T.success} />
                     <Text style={styles.fromPhotoText}>Read {weight} from photo — fix it if wrong</Text>
                   </View>
                 )}
@@ -2246,11 +2249,11 @@ export default function HomeScreen() {
                 <Text style={styles.extrasHeaderText}>
                   Meal & Questions · {kcalLeft} kcal left
                 </Text>
-                <Ionicons
-                  name={todayExtrasCollapsed ? 'chevron-down' : 'chevron-up'}
-                  size={18}
-                  color={T.muted}
-                />
+                {todayExtrasCollapsed ? (
+                  <ChevronDown size={18} color={T.muted} />
+                ) : (
+                  <ChevronUp size={18} color={T.muted} />
+                )}
               </TouchableOpacity>
 
               {!todayExtrasCollapsed && (
@@ -2388,7 +2391,7 @@ export default function HomeScreen() {
                     />
                   ) : (
                     <View style={styles.photoChip}>
-                      <Ionicons name="image" size={16} color={T.onSurfaceVar} />
+                      <ImageIcon size={16} color={T.onSurfaceVar} />
                       <Text style={styles.photoChipText}>Photo added</Text>
                     </View>
                   )}
@@ -2399,7 +2402,7 @@ export default function HomeScreen() {
                     accessibilityRole="button"
                     accessibilityLabel="Edit meal photo"
                   >
-                    <Ionicons name="pencil" size={15} color={T.primary} />
+                    <Pencil size={15} color={T.primary} />
                     <Text style={styles.editPhotoButtonText}>Edit</Text>
                   </TouchableOpacity>
                 </View>
@@ -2463,7 +2466,9 @@ export default function HomeScreen() {
             </Card>
 
             {submitError !== null && (
-              <Text style={styles.submitError}>{submitError}</Text>
+              <Reanimated.Text entering={FadeIn.duration(180)} style={styles.submitError}>
+                {submitError}
+              </Reanimated.Text>
             )}
 
             <Btn
@@ -2485,11 +2490,24 @@ export default function HomeScreen() {
               )}
             </Btn>
 
-            <Animated.Text
-              style={[styles.successText, { opacity: submitSuccessAnim }]}
+            <Animated.View
+              style={[
+                styles.successRow,
+                {
+                  opacity: submitSuccessAnim,
+                  transform: [
+                    {
+                      scale: T.reduceMotion
+                        ? 1
+                        : submitSuccessAnim.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }),
+                    },
+                  ],
+                },
+              ]}
             >
-              Logged ✓
-            </Animated.Text>
+              <Check size={18} color={T.success} strokeWidth={2.5} />
+              <Text style={styles.successText}>Logged</Text>
+            </Animated.View>
           </>
         )}
       </ScrollView>
@@ -2685,6 +2703,11 @@ const makeStyles = (T: Theme) =>
     fontFamily: fontFamily.bodySemiBold,
     fontWeight: '600',
     color: T.onSurface,
+  },
+  allDoneRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   taskList: {
     marginTop: 4,
@@ -3105,6 +3128,12 @@ const makeStyles = (T: Theme) =>
     fontSize: 16,
     fontWeight: '600',
     textAlign: 'center',
+  },
+  successRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
     marginTop: 12,
   },
 });

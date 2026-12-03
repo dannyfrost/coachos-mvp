@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { Check, ChevronLeft, X } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@coaching/supabase/browser'
 import { T, font, Card, Badge, StatusWord, Btn, Avatar, initialsOf } from '../../../../../lib/design-system'
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
@@ -222,9 +223,7 @@ export default function ClientProfileClient({
   return (
     <div className="page-pad" style={{ maxWidth: 900, margin: '0 auto' }}>
       <a href="/clients" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: T.primary, fontWeight: 600, fontSize: 13, marginBottom: 18, textDecoration: 'none' }}>
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-          <polyline points="15 18 9 12 15 6" />
-        </svg>
+        <ChevronLeft size={16} strokeWidth={2.5} aria-hidden />
         Back to Clients
       </a>
 
@@ -334,7 +333,12 @@ export default function ClientProfileClient({
                   <Btn small variant="secondary" onClick={handleSaveNotes} disabled={notesSaving} pending={notesSaving}>
                     {notesSaving ? 'Saving…' : 'Save notes'}
                   </Btn>
-                  {notesSaved && <span style={{ fontSize: 12, color: T.success, fontWeight: 600 }}>Saved ✓</span>}
+                  {notesSaved && (
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: T.success, fontWeight: 600 }}>
+                      <Check size={14} aria-hidden />
+                      Saved
+                    </span>
+                  )}
                   {notesError && <span style={{ fontSize: 12, color: T.red }}>{notesError}</span>}
                 </div>
               </>
@@ -512,11 +516,13 @@ export default function ClientProfileClient({
 
       {lightboxUrl !== null && (
         <div
+          className="modal-backdrop"
           style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}
           onClick={() => setLightboxUrl(null)}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
+            className="modal-panel"
             src={lightboxUrl}
             alt="Meal photo"
             style={{ maxHeight: '90vh', maxWidth: '90vw', objectFit: 'contain' }}
@@ -524,9 +530,10 @@ export default function ClientProfileClient({
           />
           <button
             onClick={() => setLightboxUrl(null)}
-            style={{ position: 'absolute', top: 20, right: 24, background: 'none', border: 'none', color: '#fff', fontSize: 28, cursor: 'pointer' }}
+            style={{ position: 'absolute', top: 20, right: 24, background: 'none', border: 'none', color: '#fff', display: 'flex', cursor: 'pointer' }}
+            aria-label="Close photo"
           >
-            ✕
+            <X size={28} aria-hidden />
           </button>
         </div>
       )}

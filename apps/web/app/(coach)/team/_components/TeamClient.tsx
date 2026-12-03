@@ -95,8 +95,8 @@ function InviteModal({
   }
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.4)', padding: 16 }}>
-      <div style={{ background: T.white, borderRadius: 8, width: '100%', maxWidth: 440, padding: 24 }}>
+    <div className="modal-backdrop" style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.4)', padding: 16 }}>
+      <div className="modal-panel" style={{ background: T.white, borderRadius: 8, width: '100%', maxWidth: 440, padding: 24 }}>
         <h2 style={{ margin: '0 0 16px', fontFamily: font.heading, fontWeight: 800, fontSize: 18, color: T.onSurface }}>Invite Staff</h2>
 
         {done ? (
@@ -205,8 +205,8 @@ function ManageClientsModal({
   }
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.4)', padding: 16 }}>
-      <div style={{ background: T.white, borderRadius: 8, width: '100%', maxWidth: 420, padding: 24 }}>
+    <div className="modal-backdrop" style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.4)', padding: 16 }}>
+      <div className="modal-panel" style={{ background: T.white, borderRadius: 8, width: '100%', maxWidth: 420, padding: 24 }}>
         <h2 style={{ margin: '0 0 4px', fontFamily: font.heading, fontWeight: 800, fontSize: 18, color: T.onSurface }}>Manage Clients</h2>
         <p style={{ margin: '0 0 16px', fontSize: 13, color: T.muted }}>{staffMember.fullName}</p>
 
@@ -323,8 +323,8 @@ function RoleFormModal({
   }
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.4)', padding: 16 }}>
-      <div style={{ background: T.white, borderRadius: 8, width: '100%', maxWidth: 440, padding: 24 }}>
+    <div className="modal-backdrop" style={{ position: 'fixed', inset: 0, zIndex: 60, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.4)', padding: 16 }}>
+      <div className="modal-panel" style={{ background: T.white, borderRadius: 8, width: '100%', maxWidth: 440, padding: 24 }}>
         <h2 style={{ margin: '0 0 16px', fontFamily: font.heading, fontWeight: 800, fontSize: 18, color: T.onSurface }}>
           {initial ? 'Edit Role' : 'New Role'}
         </h2>
@@ -385,8 +385,8 @@ function RolesModal({
   }
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.4)', padding: 16 }}>
-      <div style={{ background: T.white, borderRadius: 8, width: '100%', maxWidth: 520, padding: 24, maxHeight: '85vh', overflowY: 'auto' }}>
+    <div className="modal-backdrop" style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.4)', padding: 16 }}>
+      <div className="modal-panel" style={{ background: T.white, borderRadius: 8, width: '100%', maxWidth: 520, padding: 24, maxHeight: '85vh', overflowY: 'auto' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h2 style={{ margin: 0, fontFamily: font.heading, fontWeight: 800, fontSize: 18, color: T.onSurface }}>Roles</h2>
           <Btn small onClick={() => setFormRole(null)}>

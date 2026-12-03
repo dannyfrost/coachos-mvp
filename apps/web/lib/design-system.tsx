@@ -197,8 +197,8 @@ export function Btn({
   }
   return (
     <button
-      type={type}
       className="btn"
+      type={type}
       onClick={onClick}
       disabled={disabled || pending}
       aria-busy={pending || undefined}

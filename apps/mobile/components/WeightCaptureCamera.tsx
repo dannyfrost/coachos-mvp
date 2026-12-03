@@ -22,6 +22,7 @@ import {
   Platform,
 } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { X } from 'lucide-react-native';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { Skia } from '@shopify/react-native-skia';
 import { recognizeText } from 'rn-mlkit-ocr';
@@ -212,7 +213,7 @@ export default function WeightCaptureCamera({ visible, onCapture, onClose }: Pro
               accessibilityRole="button"
               accessibilityLabel="Close camera"
             >
-              <Text style={styles.closeBtnTxt}>✕</Text>
+              <X size={20} color="#fff" strokeWidth={2.5} />
             </TouchableOpacity>
 
             <View style={styles.hud} pointerEvents="none">
@@ -270,7 +271,6 @@ const makeStyles = (T: Theme) =>
       justifyContent: 'center',
       backgroundColor: 'rgba(0,0,0,0.5)',
     },
-    closeBtnTxt: { color: '#fff', fontSize: 18, fontWeight: '700' },
     hud: { position: 'absolute', top: Platform.OS === 'ios' ? 64 : 36, left: 0, right: 0, alignItems: 'center' },
     guidance: {
       fontSize: 17,

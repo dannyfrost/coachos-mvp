@@ -11,6 +11,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { router } from 'expo-router';
+import { ChevronLeft, Plus } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createMobileSupabaseClient } from '@coaching/supabase/mobile';
@@ -242,7 +243,7 @@ export default function MessagesScreen() {
           accessibilityLabel="Go back"
           hitSlop={8}
         >
-          <Text style={styles.backLink}>{'‹'}</Text>
+          <ChevronLeft size={28} color={T.primary} />
         </TouchableOpacity>
         <Avatar initials={initialsOf(coachName)} size={40} style={{ borderRadius: 13 }} />
         <View style={styles.headerText}>
@@ -358,7 +359,7 @@ export default function MessagesScreen() {
                         <IconDoubleCheck
                           size={14}
                           color={m.read_at ? T.primary : T.muted}
-                          strokeWidth={1.5}
+                          strokeWidth={2.25}
                         />
                       )}
                     </View>
@@ -376,7 +377,7 @@ export default function MessagesScreen() {
         )}
         <View style={styles.composerRow}>
           <View style={styles.attachBtn} accessible accessibilityRole="button" accessibilityLabel="Attach">
-            <Text style={styles.attachPlus}>+</Text>
+            <Plus size={22} color={T.muted} />
           </View>
           <TextInput
             style={styles.composerInput}
@@ -425,13 +426,6 @@ const makeStyles = (T: Theme) =>
     borderBottomWidth: 1,
     borderBottomColor: T.glassBorder,
     backgroundColor: T.glassFill,
-  },
-  backLink: {
-    fontSize: 32,
-    lineHeight: 34,
-    fontFamily: fontFamily.bodyRegular,
-    color: T.primary,
-    paddingRight: 2,
   },
   headerText: {
     flex: 1,
@@ -616,12 +610,6 @@ const makeStyles = (T: Theme) =>
     borderColor: T.glassBorder,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  attachPlus: {
-    fontSize: 24,
-    lineHeight: 26,
-    color: T.muted,
-    fontFamily: fontFamily.bodyRegular,
   },
   sendBtn: {
     borderRadius: 22,

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import { Paperclip } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@coaching/supabase/browser'
 import { T, font, Card, Badge, StatusWord, Btn, FieldLabel, inputStyle } from '../../../../lib/design-system'
 
@@ -170,7 +171,14 @@ function FileControls({ plan, canUpload, onUpdated }: { plan: PlanRow; canUpload
       <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
         {file && (
           <Btn small variant="ghost" onClick={handleDownload} disabled={downloading} pending={downloading}>
-            {downloading ? '...' : `📎 ${file.filename}`}
+            {downloading ? (
+              '...'
+            ) : (
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <Paperclip size={13} aria-hidden />
+                {file.filename}
+              </span>
+            )}
           </Btn>
         )}
         {canUpload && (
@@ -307,8 +315,8 @@ function PlanFormModal({
   }
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.4)', padding: 16 }}>
-      <div style={{ background: T.white, borderRadius: 8, width: '100%', maxWidth: 480, padding: 24, maxHeight: '85vh', overflowY: 'auto' }}>
+    <div className="modal-backdrop" style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.4)', padding: 16 }}>
+      <div className="modal-panel" style={{ background: T.white, borderRadius: 8, width: '100%', maxWidth: 480, padding: 24, maxHeight: '85vh', overflowY: 'auto' }}>
         <h2 style={{ margin: '0 0 16px', fontFamily: font.heading, fontWeight: 800, fontSize: 18, color: T.onSurface }}>
           {initial ? 'Edit Plan' : 'Create Plan'}
         </h2>
@@ -452,8 +460,8 @@ function AssignModal({
   }
 
   return (
-    <div style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.4)', padding: 16 }}>
-      <div style={{ background: T.white, borderRadius: 8, width: '100%', maxWidth: 400, padding: 24 }}>
+    <div className="modal-backdrop" style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.4)', padding: 16 }}>
+      <div className="modal-panel" style={{ background: T.white, borderRadius: 8, width: '100%', maxWidth: 400, padding: 24 }}>
         <h2 style={{ margin: '0 0 6px', fontFamily: font.heading, fontWeight: 800, fontSize: 18, color: T.onSurface }}>Assign Plan</h2>
         <p style={{ margin: '0 0 16px', fontSize: 13, color: T.muted }}>{plan.title}</p>
 
