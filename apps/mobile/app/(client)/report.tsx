@@ -14,6 +14,7 @@ import { createMobileSupabaseClient } from '@coaching/supabase/mobile';
 import WeightTrendChart from '../../components/WeightTrendChart';
 import StepsBarChart from '../../components/StepsBarChart';
 import LoggingHeatmap from '../../components/LoggingHeatmap';
+import { computeStreak, getTodayISO } from '../../lib/stats';
 import {
   Theme,
   useTheme,
@@ -180,6 +181,24 @@ export default function ReportScreen() {
   const weightPoints = logs.map((l) => ({ date: l.log_date, value: l.weight }));
   const stepsPoints = logs.map((l) => ({ date: l.log_date, value: l.steps }));
 
+  // Derived from the already-fetched (up to 14) recent logs.
+  const weights = logs.filter((l) => l.weight !== null) as (DailyLogRow & { weight: number })[];
+  const curWeight = weights.length ? weights[weights.length - 1].weight : null;
+  const weightDelta = weights.length > 1 ? curWeight! - weights[0].weight : null;
+  const streak = computeStreak(logs.map((l) => l.log_date), getTodayISO());
+  const last7 = new Set<string>();
+  for (let i = 0; i < 7; i++) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    last7.add(
+      `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+    );
+  }
+  const loggedPct = Math.round((logs.filter((l) => last7.has(l.log_date)).length / 7) * 100);
+  const weekSteps = logs.filter((l) => last7.has(l.log_date) && l.steps !== null).map((l) => l.steps as number);
+  const stepsTotal = weekSteps.reduce((a, b) => a + b, 0);
+  const stepsAvg = weekSteps.length ? Math.round(stepsTotal / weekSteps.length) : null;
+
   return (
     <View style={{ flex: 1, backgroundColor: T.screenBg }}>
       <LinearGradient
@@ -194,7 +213,10 @@ export default function ReportScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={T.primary} />
         }
       >
-      <Text style={styles.heading}>My Progress</Text>
+      <Text style={styles.heading}>Progress</Text>
+      <Text style={styles.subtitle}>
+        {activePlan?.plans?.title ?? 'Last 14 days'}
+      </Text>
 
       {fetchError && (
         <View style={styles.errorBanner}>
@@ -212,16 +234,56 @@ export default function ReportScreen() {
         />
       ) : (
         <>
-          {/* ── Weight Trend (Smooth Catmull-Rom Curve) ── */}
-          <SectionLabel style={styles.sectionHeader}>WEIGHT PROGRESS</SectionLabel>
+          {/* ── Weight (glass card, big stat + trend) ── */}
           <Card style={styles.card}>
+            <Text style={styles.cardLabel}>Weight</Text>
+            <View style={styles.bigRow}>
+              <Text style={styles.bigStat}>{curWeight !== null ? curWeight.toFixed(1) : '—'}</Text>
+              {curWeight !== null && <Text style={styles.bigUnit}>kg</Text>}
+            </View>
+            {weightDelta !== null && (
+              <View style={[styles.deltaPill, weightDelta > 0 && { backgroundColor: T.redBg }]}>
+                <Text style={[styles.deltaText, weightDelta > 0 && { color: T.red }]}>
+                  {weightDelta <= 0 ? '▼' : '▲'} {Math.abs(weightDelta).toFixed(1)} kg since first log
+                </Text>
+              </View>
+            )}
             <WeightTrendChart points={weightPoints} />
           </Card>
 
-          {/* ── Steps Trend (Dual-tone Bar Chart) ── */}
-          <SectionLabel style={styles.sectionHeader}>STEPS PROGRESS</SectionLabel>
+          {/* ── KPIs ── */}
+          <View style={styles.kpiRow}>
+            <Card style={styles.kpiCard}>
+              <Text style={styles.cardLabel}>Streak</Text>
+              <View style={styles.bigRow}>
+                <Text style={styles.kpiStat}>{streak}</Text>
+                <Text style={styles.bigUnit}>{streak === 1 ? 'day' : 'days'}</Text>
+              </View>
+            </Card>
+            <Card style={styles.kpiCard}>
+              <Text style={styles.cardLabel}>Logged this week</Text>
+              <View style={styles.bigRow}>
+                <Text style={styles.kpiStat}>{loggedPct}</Text>
+                <Text style={styles.bigUnit}>%</Text>
+              </View>
+              <View style={styles.barBg}>
+                <View style={[styles.barFill, { width: `${loggedPct}%` }]} />
+              </View>
+            </Card>
+          </View>
+
+          {/* ── Steps this week ── */}
           <Card style={styles.card}>
-            <StepsBarChart points={stepsPoints} />
+            <Text style={styles.cardLabel}>Steps this week</Text>
+            <StepsBarChart points={stepsPoints.slice(-7)} />
+            <View style={styles.stepsFooter}>
+              <Text style={styles.planMeta}>
+                Avg {stepsAvg !== null ? stepsAvg.toLocaleString() : '—'}
+              </Text>
+              <Text style={styles.planMeta}>
+                Total {weekSteps.length ? stepsTotal.toLocaleString() : '—'}
+              </Text>
+            </View>
           </Card>
 
           {/* ── 7-Day Logging Consistency Heatmap ── */}
@@ -319,8 +381,58 @@ const makeStyles = (T: Theme) =>
     fontFamily: fontFamily.headingExtraBold,
     fontWeight: '800',
     color: T.onSurface,
+    marginBottom: 4,
+  },
+  subtitle: {
+    fontSize: 13,
+    fontFamily: fontFamily.bodyMedium,
+    color: T.muted,
     marginBottom: 16,
   },
+  cardLabel: {
+    fontSize: 12,
+    fontFamily: fontFamily.bodyBold,
+    fontWeight: '700',
+    color: T.muted,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase',
+    marginBottom: 6,
+  },
+  bigRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6 },
+  bigStat: {
+    fontSize: 44,
+    fontFamily: fontFamily.headingExtraBold,
+    fontWeight: '800',
+    color: T.onSurface,
+  },
+  kpiStat: {
+    fontSize: 28,
+    fontFamily: fontFamily.headingExtraBold,
+    fontWeight: '800',
+    color: T.onSurface,
+  },
+  bigUnit: { fontSize: 14, fontFamily: fontFamily.bodyMedium, color: T.muted },
+  deltaPill: {
+    alignSelf: 'flex-start',
+    backgroundColor: T.successBg,
+    borderRadius: 999,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    marginTop: 6,
+    marginBottom: 8,
+  },
+  deltaText: { fontSize: 12, fontFamily: fontFamily.bodySemiBold, fontWeight: '600', color: T.success },
+  kpiRow: { flexDirection: 'row', gap: 12, marginBottom: 12 },
+  kpiCard: { flex: 1 },
+  barBg: {
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: T.surfaceLow,
+    overflow: 'hidden',
+    marginTop: 8,
+  },
+  barFill: { height: '100%', backgroundColor: T.primary, borderRadius: 2 },
+  stepsFooter: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
   loadingIndicator: {
     marginTop: 40,
   },

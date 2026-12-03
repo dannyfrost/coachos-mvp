@@ -282,8 +282,6 @@ export default function SettingsScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={T.primary} />
         }
       >
-        <Text style={styles.heading}>Settings</Text>
-
         {fetchError && (
           <View style={styles.errorBanner}>
             <Text style={styles.errorBannerText}>
@@ -300,108 +298,54 @@ export default function SettingsScreen() {
           />
         ) : (
           <>
-            {/* ── Profile Header Card (Name & Email) ── */}
-            <SectionLabel style={styles.sectionHeader}>PROFILE</SectionLabel>
-            <Card style={styles.card}>
-              <View style={styles.avatarRow}>
-                {fullName ? (
-                  <Avatar initials={initialsOf(fullName)} size={42} style={styles.avatar} />
-                ) : null}
-                <View style={styles.profileTextContainer}>
-                  <FieldLabel>Name</FieldLabel>
-                  <Text style={styles.fieldValue}>{fullName || '—'}</Text>
-                </View>
-              </View>
-
-              <View style={styles.divider} />
-
-              <FieldLabel>Email</FieldLabel>
-              <Text style={styles.fieldValue}>{email || '—'}</Text>
-            </Card>
-
-            {/* ── Stats Row (Streak & Total Logs) ── */}
-            <SectionLabel style={styles.sectionHeader}>ACTIVITY STATS</SectionLabel>
-            <View style={styles.statsGrid}>
-              <Card style={styles.statCard}>
-                <View style={styles.statCardHeader}>
-                  <Text style={styles.statLabel}>STREAK</Text>
-                  <Chip
-                    iconKey="flame"
-                    size={13}
-                    bg={T.amberBg}
-                    color={T.amberMid}
-                    chipSize={26}
-                    radius={6}
-                  />
-                </View>
-                <View style={styles.statValueRow}>
-                  <Text style={styles.statValue}>{streak}</Text>
-                  <Text style={styles.statUnit}>
-                    {streak === 1 ? 'day' : 'days'}
-                  </Text>
-                </View>
-              </Card>
-
-              <Card style={styles.statCard}>
-                <View style={styles.statCardHeader}>
-                  <Text style={styles.statLabel}>TOTAL LOGS</Text>
-                  <Chip
-                    iconKey="check"
-                    size={13}
-                    bg={T.successBg}
-                    color={T.success}
-                    chipSize={26}
-                    radius={6}
-                  />
-                </View>
-                <View style={styles.statValueRow}>
-                  <Text style={styles.statValue}>{totalLogsCount}</Text>
-                  <Text style={styles.statUnit}>
-                    {totalLogsCount === 1 ? 'log' : 'logs'}
-                  </Text>
-                </View>
-              </Card>
+            {/* ── Centered header ── */}
+            <View style={styles.header}>
+              <Avatar initials={initialsOf(fullName)} size={72} />
+              <Text style={styles.headerName}>{fullName || '—'}</Text>
+              <Text style={styles.headerSub}>{email || '—'}</Text>
+              <Text style={styles.headerSub}>
+                {streak}-day streak · {totalLogsCount} {totalLogsCount === 1 ? 'log' : 'logs'}
+              </Text>
             </View>
 
-            {/* ── Subscription Card ── */}
-            <SectionLabel style={styles.sectionHeader}>SUBSCRIPTION</SectionLabel>
-            <Card style={styles.card}>
-              {subscription ? (
-                <>
-                  <View style={styles.subHeaderRow}>
-                    <FieldLabel style={styles.subFieldLabel}>PLAN STATUS</FieldLabel>
-                    <StatusWord status={subscription.status} />
-                  </View>
-
-                  <View style={styles.subDetailsRow}>
-                    <Text style={styles.subPlanText}>
-                      Coaching Plan · Renews {endDateLabel}
-                    </Text>
-                    <Text style={styles.subDaysLeftText}>
-                      {daysLeft} {daysLeft === 1 ? 'day' : 'days'} left
-                    </Text>
-                  </View>
-
-                  {/* Progress bar */}
-                  <View style={styles.progressBarBg}>
-                    <LinearGradient
-                      colors={[T.primary, T.primaryMid]}
-                      start={{ x: 0, y: 0 }}
-                      end={{ x: 1, y: 0 }}
-                      style={[
-                        styles.progressBarFill,
-                        { width: `${subProgressPct}%` },
-                      ]}
-                    />
-                  </View>
-
-                  <View style={styles.subDatesRow}>
-                    <Text style={styles.subDateText}>{startDateLabel}</Text>
-                    <Text style={styles.subDateText}>{endDateLabel}</Text>
-                  </View>
-                </>
-              ) : (
-                <Text style={styles.emptySubText}>No active subscription found.</Text>
+            {/* ── Coach / Subscription ── */}
+            <Card style={styles.infoCard}>
+              <TouchableOpacity
+                style={styles.settingsRow}
+                onPress={() => router.push('/messages')}
+                activeOpacity={0.7}
+                accessibilityRole="button"
+                accessibilityLabel="Message coach"
+              >
+                <Chip iconKey="user" size={15} bg={T.primaryLight} color={T.primary} chipSize={34} radius={10} />
+                <View style={styles.infoCol}>
+                  <Text style={styles.settingsRowLabel}>Coach</Text>
+                  <Text style={styles.rowSub}>{coachName}</Text>
+                </View>
+                <Ionicons name="chevron-forward" size={18} color={T.muted} />
+              </TouchableOpacity>
+              <View style={styles.infoDivider} />
+              <View style={styles.settingsRow}>
+                <Chip iconKey="calendar" size={15} bg={T.surfaceLow} color={T.onSurfaceVar} chipSize={34} radius={10} />
+                <View style={styles.infoCol}>
+                  <Text style={styles.settingsRowLabel}>Subscription</Text>
+                  <Text style={styles.rowSub}>
+                    {subscription
+                      ? `Renews ${endDateLabel} · ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`
+                      : 'No active subscription found.'}
+                  </Text>
+                </View>
+                {subscription && <StatusWord status={subscription.status} />}
+              </View>
+              {subscription && (
+                <View style={styles.progressBarBg}>
+                  <LinearGradient
+                    colors={[T.primary, T.primaryMid]}
+                    start={{ x: 0, y: 0 }}
+                    end={{ x: 1, y: 0 }}
+                    style={[styles.progressBarFill, { width: `${subProgressPct}%` }]}
+                  />
+                </View>
               )}
             </Card>
 
@@ -419,24 +363,6 @@ export default function SettingsScreen() {
               )}
             </View>
             <Card style={styles.infoCard}>
-              {/* Coach Row (read-only always) */}
-              <View style={styles.infoRow}>
-                <Chip
-                  iconKey="user"
-                  size={15}
-                  bg={T.primaryLight}
-                  color={T.primary}
-                  chipSize={34}
-                  radius={10}
-                />
-                <View style={styles.infoCol}>
-                  <Text style={styles.infoLabel}>Coach</Text>
-                  <Text style={styles.infoValue}>{coachName}</Text>
-                </View>
-              </View>
-
-              <View style={styles.infoDivider} />
-
               {editingProfile ? (
                 <View style={styles.editSection}>
                   <FieldLabel>Age</FieldLabel>
@@ -649,6 +575,16 @@ const makeStyles = (T: Theme) =>
     paddingBottom: TAB_BAR_CLEARANCE,
     backgroundColor: 'transparent',
   },
+  header: { alignItems: 'center', marginBottom: 20 },
+  headerName: {
+    fontSize: 22,
+    fontFamily: fontFamily.headingExtraBold,
+    fontWeight: '800',
+    color: T.onSurface,
+    marginTop: 12,
+  },
+  headerSub: { fontSize: 13, fontFamily: fontFamily.bodyMedium, color: T.muted, marginTop: 2 },
+  rowSub: { fontSize: 12, fontFamily: fontFamily.bodyRegular, color: T.muted, marginTop: 1 },
   heading: {
     fontSize: 22,
     fontFamily: fontFamily.headingExtraBold,
