@@ -149,7 +149,7 @@ function FileControls({ plan, canUpload, onUpdated }: { plan: PlanRow; canUpload
 
   return (
     <div>
-      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+      <div className="rt-extra" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
         {file && (
           <Btn small variant="ghost" onClick={handleDownload} disabled={downloading} pending={downloading}>
             {downloading ? (
@@ -166,8 +166,10 @@ function FileControls({ plan, canUpload, onUpdated }: { plan: PlanRow; canUpload
           <label style={{ display: 'inline-block' }}>
             <input type="file" accept={UPLOAD_ACCEPT} onChange={handleFileSelect} disabled={uploading} style={{ display: 'none' }} />
             <span
+              className="tap"
               style={{
-                display: 'inline-block',
+                display: 'inline-flex',
+                alignItems: 'center',
                 padding: '5px 12px',
                 borderRadius: 8,
                 background: T.surfaceHigh,
@@ -321,7 +323,7 @@ function PlanFormModal({
 
   return (
     <div className="modal-backdrop" style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.4)', padding: 16 }}>
-      <div className="modal-panel" style={{ background: T.white, borderRadius: 8, width: '100%', maxWidth: 480, padding: 24, maxHeight: '85vh', overflowY: 'auto' }}>
+      <div className="modal-panel" style={{ background: T.white, borderRadius: 8, width: '100%', maxWidth: 480, padding: 24 }}>
         <h2 style={{ margin: '0 0 16px', fontFamily: font.heading, fontWeight: 800, fontSize: 18, color: T.onSurface }}>
           {initial ? 'Edit Plan' : 'Create Plan'}
         </h2>
@@ -360,7 +362,7 @@ function PlanFormModal({
                   style={{ ...inputStyle, flex: 1 }}
                 />
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(90px, 1fr))', gap: 8 }}>
                 <input
                   type="number"
                   min={1}
@@ -619,6 +621,7 @@ export default function PlansClient({
         <Card style={{ padding: 0, overflow: 'hidden' }}>
          <div className="table-scroll">
           <div
+            className="rt-head"
             style={{
               display: 'grid',
               gridTemplateColumns: '2fr 90px 90px 90px 1fr 1fr',
@@ -635,8 +638,9 @@ export default function PlansClient({
             ))}
           </div>
           {filtered.map((p, i) => (
-            <div key={p.id} style={{ borderBottom: i < filtered.length - 1 ? `1px solid ${T.border}` : 'none', minWidth: 640 }}>
+            <div key={p.id} className="rt-wrap" style={{ borderBottom: i < filtered.length - 1 ? `1px solid ${T.border}` : 'none', minWidth: 640 }}>
               <div
+                className="rt-row"
                 style={{
                   display: 'grid',
                   gridTemplateColumns: '2fr 90px 90px 90px 1fr 1fr',
@@ -645,11 +649,15 @@ export default function PlansClient({
                 }}
               >
                 <span style={{ fontWeight: 600, fontSize: 14, color: T.onSurface }}>{p.title}</span>
-                <Badge status={p.type} small labelOverride={p.type === 'meal' ? 'Meal' : 'Workout'} />
-                <StatusWord status={p.status} labelOverride={p.status === 'archived' ? 'Archived' : undefined} />
-                <span style={{ fontSize: 13, color: T.muted }}>{p.is_template ? 'Yes' : 'No'}</span>
-                <span style={{ fontSize: 13, color: T.onSurface }}>{fmtDate(p.updated_at)}</span>
-                <div style={{ display: 'flex', gap: 6 }}>
+                <div data-label="Type">
+                  <Badge status={p.type} small labelOverride={p.type === 'meal' ? 'Meal' : 'Workout'} />
+                </div>
+                <div data-label="Status">
+                  <StatusWord status={p.status} labelOverride={p.status === 'archived' ? 'Archived' : undefined} />
+                </div>
+                <div data-label="Template" style={{ fontSize: 13, color: T.muted }}>{p.is_template ? 'Yes' : 'No'}</div>
+                <div data-label="Updated" style={{ fontSize: 13, color: T.onSurface }}>{fmtDate(p.updated_at)}</div>
+                <div className="rt-actions" style={{ display: 'flex', gap: 6 }}>
                   <Btn small variant="secondary" onClick={() => setAssignPlan(p)} disabled={p.status !== 'active' || activeClients.length === 0}>
                     Assign
                   </Btn>

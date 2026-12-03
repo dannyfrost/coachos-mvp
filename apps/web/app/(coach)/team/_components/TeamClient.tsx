@@ -227,7 +227,7 @@ function ManageClientsModal({
 
         {unassigned.length > 0 && (
           <div style={{ display: 'flex', gap: 8, marginBottom: 12 }}>
-            <select value={assignClientId} onChange={e => setAssignClientId(e.target.value)} style={{ ...inputStyle, flex: 1 }}>
+            <select value={assignClientId} onChange={e => setAssignClientId(e.target.value)} style={{ ...inputStyle, flex: 1, minWidth: 0 }}>
               {unassigned.map(c => (
                 <option key={c.id} value={c.id}>
                   {c.full_name}
@@ -386,7 +386,7 @@ function RolesModal({
 
   return (
     <div className="modal-backdrop" style={{ position: 'fixed', inset: 0, zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.4)', padding: 16 }}>
-      <div className="modal-panel" style={{ background: T.white, borderRadius: 8, width: '100%', maxWidth: 520, padding: 24, maxHeight: '85vh', overflowY: 'auto' }}>
+      <div className="modal-panel" style={{ background: T.white, borderRadius: 8, width: '100%', maxWidth: 520, padding: 24 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
           <h2 style={{ margin: 0, fontFamily: font.heading, fontWeight: 800, fontSize: 18, color: T.onSurface }}>Roles</h2>
           <Btn small onClick={() => setFormRole(null)}>
@@ -475,6 +475,7 @@ export default function TeamClient({ staff, activeClients, roles: initialRoles }
         <Card style={{ padding: 0, overflow: 'hidden' }}>
          <div className="table-scroll">
           <div
+            className="rt-head"
             style={{
               display: 'grid',
               gridTemplateColumns: '2fr 1.3fr 90px 90px 1fr',
@@ -493,6 +494,7 @@ export default function TeamClient({ staff, activeClients, roles: initialRoles }
           {staff.map((s, i) => (
             <div
               key={s.id}
+              className="rt-row"
               style={{
                 display: 'grid',
                 gridTemplateColumns: '2fr 1.3fr 90px 90px 1fr',
@@ -506,10 +508,12 @@ export default function TeamClient({ staff, activeClients, roles: initialRoles }
                 <div style={{ fontWeight: 600, fontSize: 14, color: T.onSurface }}>{s.fullName}</div>
                 <div style={{ fontSize: 11, color: T.muted }}>{s.email}</div>
               </div>
-              <span style={{ fontSize: 13, color: T.onSurfaceVar }}>{roleLabel(s.roleName, roles)}</span>
-              <StatusWord status={s.status === 'active' ? 'active' : 'deactivated'} />
-              <span style={{ fontSize: 13, color: T.onSurface }}>{s.assignedClients.length}</span>
-              <div style={{ display: 'flex', gap: 6 }}>
+              <div data-label="Role" style={{ fontSize: 13, color: T.onSurfaceVar }}>{roleLabel(s.roleName, roles)}</div>
+              <div data-label="Status">
+                <StatusWord status={s.status === 'active' ? 'active' : 'deactivated'} />
+              </div>
+              <div data-label="Clients" style={{ fontSize: 13, color: T.onSurface }}>{s.assignedClients.length}</div>
+              <div className="rt-actions" style={{ display: 'flex', gap: 6 }}>
                 <Btn small variant="secondary" onClick={() => setManageStaff(s)}>
                   Clients
                 </Btn>

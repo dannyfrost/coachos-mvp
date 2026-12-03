@@ -59,7 +59,7 @@ export default function SignupPage() {
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'center',
-        minHeight: '100vh',
+        minHeight: '100dvh',
         background: T.surface,
         fontFamily: font.body,
         padding: '2rem 16px',

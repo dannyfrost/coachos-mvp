@@ -84,11 +84,13 @@ export default function NeedsAttentionPanel({ items }: { items: AttentionItem[] 
               }}
             >
               <span style={{ width: 8, height: 8, borderRadius: '50%', background: meta.dot, flexShrink: 0 }} />
-              <span style={{ fontFamily: font.heading, fontWeight: 600, fontSize: 14, flexShrink: 0 }}>
-                {item.clientName}
-              </span>
-              <span style={{ fontFamily: font.body, fontSize: 13, color: T.onSurfaceVar, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {meta.reason}
+              <span style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 12, minWidth: 0 }}>
+                <span style={{ fontFamily: font.heading, fontWeight: 600, fontSize: 14, minWidth: 0 }}>
+                  {item.clientName}
+                </span>
+                <span style={{ fontFamily: font.body, fontSize: 13, color: T.onSurfaceVar }}>
+                  {meta.reason}
+                </span>
               </span>
               <ChevronRight size={16} color={T.muted} style={{ marginLeft: 'auto', flexShrink: 0 }} />
             </a>

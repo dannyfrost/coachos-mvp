@@ -28,32 +28,39 @@ function Toggle({ on, onChange, label, sub }: { on: boolean; onChange: (v: boole
         <div style={{ fontSize: 14, fontWeight: 500, color: T.onSurface }}>{label}</div>
         {sub && <div style={{ fontSize: 11, color: T.muted, marginTop: 2 }}>{sub}</div>}
       </div>
-      <div
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-label={label}
         onClick={() => onChange(!on)}
-        style={{
-          width: 44,
-          height: 24,
-          borderRadius: 8,
-          background: on ? T.primary : T.surfaceHigh,
-          position: 'relative',
-          cursor: 'pointer',
-          transition: 'background 0.2s',
-          flexShrink: 0,
-        }}
+        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 44, padding: 0, border: 'none', background: 'none', cursor: 'pointer', flexShrink: 0 }}
       >
-        <div
+        <span
           style={{
-            position: 'absolute',
-            top: 3,
-            left: on ? 23 : 3,
-            width: 18,
-            height: 18,
+            display: 'block',
+            width: 44,
+            height: 24,
             borderRadius: 8,
-            background: '#fff',
-            transition: 'left 0.2s',
+            background: on ? T.primary : T.surfaceHigh,
+            position: 'relative',
+            transition: 'background 0.2s',
           }}
-        />
-      </div>
+        >
+          <span
+            style={{
+              position: 'absolute',
+              top: 3,
+              left: on ? 23 : 3,
+              width: 18,
+              height: 18,
+              borderRadius: 8,
+              background: '#fff',
+              transition: 'left 0.2s',
+            }}
+          />
+        </span>
+      </button>
     </div>
   )
 }

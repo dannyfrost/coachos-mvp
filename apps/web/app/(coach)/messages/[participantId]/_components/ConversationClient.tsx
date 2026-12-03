@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Paperclip } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@coaching/supabase/browser'
@@ -76,14 +76,40 @@ export default function ConversationClient({
   const [loadingOlder, setLoadingOlder] = useState(false)
   const [hasMore, setHasMore] = useState(initialMessages.length >= 50)
   const [token, setToken] = useState<string | null>(null)
-  const bottomRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  // True while the reader is at the newest message; resizes keep them there.
+  const pinnedRef = useRef(true)
+  const listHeightRef = useRef(0)
+  // Distance from the bottom to restore after older messages are prepended.
+  const restoreRef = useRef<number | null>(null)
+  const sendingRef = useRef(false)
   const markedRef = useRef(new Set<string>())
   // Messages that arrived while the page was open; history never animates.
   const arrivedRef = useRef(new Set<string>())
 
+  useLayoutEffect(() => {
+    const list = listRef.current
+    if (!list) return
+    if (restoreRef.current !== null) {
+      list.scrollTop = list.scrollHeight - restoreRef.current
+      restoreRef.current = null
+    } else if (pinnedRef.current) {
+      list.scrollTop = list.scrollHeight
+    }
+  }, [messages])
+
+  // Keyboard, rotation or composer growth shrinks the list: stay at the newest.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: 'end' })
+    const list = listRef.current
+    if (!list) return
+    const observer = new ResizeObserver(() => {
+      listHeightRef.current = list.clientHeight
+      if (pinnedRef.current) list.scrollTop = list.scrollHeight
+    })
+    observer.observe(list)
+    return () => observer.disconnect()
   }, [])
 
   // Signed-URL endpoints authenticate by Bearer token, so grab the access token.
@@ -91,6 +117,50 @@ export default function ConversationClient({
     const supabase = createSupabaseBrowserClient()
     supabase.auth.getSession().then(({ data }) => setToken(data.session?.access_token ?? null))
   }, [])
+
+  // iOS Safari overlays the keyboard instead of resizing the page, so size the
+  // app to the visual viewport while it is open.
+  useEffect(() => {
+    const vv = window.visualViewport
+    if (!vv) return
+    const root = document.documentElement
+    function reset() {
+      root.style.removeProperty('--app-h')
+      root.style.removeProperty('--composer-safe')
+    }
+    function fit() {
+      if (!vv || vv.scale > 1.01) return
+      // Some iOS versions shrink innerHeight with the keyboard, some do not.
+      if (Math.max(window.innerHeight, root.clientHeight) - vv.height > 120) {
+        root.style.setProperty('--app-h', `${vv.height}px`)
+        // The keyboard covers the home indicator: its inset would be a blank gap.
+        root.style.setProperty('--composer-safe', '0px')
+        // Safari pans the page to reveal the focused field; undo that.
+        window.scrollTo(0, 0)
+      } else {
+        reset()
+      }
+    }
+    fit()
+    vv.addEventListener('resize', fit)
+    vv.addEventListener('scroll', fit)
+    return () => {
+      vv.removeEventListener('resize', fit)
+      vv.removeEventListener('scroll', fit)
+      reset()
+    }
+  }, [])
+
+  // Auto-grow the composer up to its max height.
+  useLayoutEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+    // The momentary collapse above moves scrollTop; re-pin before onScroll sees it.
+    const list = listRef.current
+    if (list && pinnedRef.current) list.scrollTop = list.scrollHeight
+  }, [draft])
 
   useEffect(() => {
     const unread = messages.filter(m => m.recipient_id === currentUserId && !m.read_at && !markedRef.current.has(m.id))
@@ -109,25 +179,41 @@ export default function ConversationClient({
     })
   }, [messages, currentUserId, router])
 
-  async function handleSend(e: React.FormEvent) {
-    e.preventDefault()
-    if (!draft.trim()) return
+  async function handleSend(e?: React.FormEvent) {
+    e?.preventDefault()
+    const content = draft
+    // A ref, not state: two Enter presses can land before a re-render.
+    if (!content.trim() || sendingRef.current) return
+    sendingRef.current = true
     setSending(true)
     setError(null)
-    const supabase = createSupabaseBrowserClient()
-    const { data, error: sendError } = await supabase.rpc('send_message', {
-      p_recipient_id: participantId,
-      p_content: draft,
-    })
-    setSending(false)
-    if (sendError || !data || data.length === 0) {
-      setError('Could not send message. Try again.')
-      return
+    try {
+      const supabase = createSupabaseBrowserClient()
+      const { data, error: sendError } = await supabase.rpc('send_message', {
+        p_recipient_id: participantId,
+        p_content: content,
+      })
+      if (sendError || !data || data.length === 0) throw sendError ?? new Error('empty response')
+      const sent = data[0] as MessageRow
+      arrivedRef.current.add(sent.id)
+      pinnedRef.current = true
+      setMessages(prev => [...prev, sent])
+      // Keep anything typed while the request was in flight.
+      setDraft(d => (d.startsWith(content) ? d.slice(content.length) : d))
+    } catch {
+      setError('Could not send message. Your text is kept; try again.')
+    } finally {
+      sendingRef.current = false
+      setSending(false)
     }
-    arrivedRef.current.add((data[0] as MessageRow).id)
-    setMessages(prev => [...prev, data[0] as MessageRow])
-    setDraft('')
-    setTimeout(() => bottomRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }), 50)
+  }
+
+  function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    // Touch keyboards keep Enter as newline and use the Send button.
+    if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+    if (window.matchMedia('(pointer: coarse)').matches) return
+    e.preventDefault()
+    handleSend()
   }
 
   async function handleAttach(e: React.ChangeEvent<HTMLInputElement>) {
@@ -171,8 +257,8 @@ export default function ConversationClient({
         return
       }
       arrivedRef.current.add((data[0] as MessageRow).id)
+      pinnedRef.current = true
       setMessages(prev => [...prev, data[0] as MessageRow])
-      setTimeout(() => bottomRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }), 50)
     } catch {
       setError('Could not send photo. Try again.')
     } finally {
@@ -193,26 +279,39 @@ export default function ConversationClient({
     if (loadError) return
     const older = (data ?? []) as MessageRow[]
     setHasMore(older.length >= 50)
+    const list = listRef.current
+    if (list) restoreRef.current = list.scrollHeight - list.scrollTop
+    pinnedRef.current = false
     setMessages(prev => [...[...older].reverse(), ...prev])
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-      <div style={{ padding: '14px 28px', borderBottom: `1px solid ${T.border}`, background: T.white }}>
-        <a href="/messages" style={{ fontSize: 12, color: T.primary, textDecoration: 'none', fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-          <ArrowLeft size={14} aria-hidden />
-          Back to Messages
+    <div className="chat">
+      <div className="chat-head" style={{ display: 'flex', alignItems: 'center', gap: 4, borderBottom: `1px solid ${T.border}`, background: T.white }}>
+        <a href="/messages" aria-label="Back to Messages" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, marginLeft: -12, flexShrink: 0, color: T.primary }}>
+          <ArrowLeft size={20} aria-hidden />
         </a>
-        <div style={{ fontFamily: font.heading, fontWeight: 800, fontSize: 16, color: T.onSurface, marginTop: 4 }}>{participantName}</div>
+        <div style={{ fontFamily: font.heading, fontWeight: 800, fontSize: 16, color: T.onSurface, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{participantName}</div>
       </div>
 
-      <div style={{ flex: 1, overflowY: 'auto', padding: '20px 28px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <div
+        ref={listRef}
+        className="chat-list"
+        onScroll={e => {
+          const el = e.currentTarget
+          // A scroll caused by the list resizing is not the reader scrolling away.
+          if (el.clientHeight !== listHeightRef.current) return
+          pinnedRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
+        }}
+        style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+      >
         {hasMore && (
           <button
             onClick={handleLoadOlder}
             disabled={loadingOlder}
             style={{
               alignSelf: 'center',
+              flexShrink: 0,
               background: 'none',
               border: 'none',
               color: T.primary,
@@ -231,8 +330,8 @@ export default function ConversationClient({
           return (
             <div key={m.id} className={arrivedRef.current.has(m.id) ? 'enter' : undefined} style={{ display: 'flex', justifyContent: isMine ? 'flex-end' : 'flex-start' }}>
               <div
+                className="chat-bubble"
                 style={{
-                  maxWidth: '60%',
                   background: isMine ? T.primary : T.surfaceLow,
                   color: isMine ? '#fff' : T.onSurface,
                   borderRadius: 8,
@@ -241,66 +340,74 @@ export default function ConversationClient({
               >
                 {m.image_path && <ChatImage path={m.image_path} token={token} />}
                 {m.content && (
-                  <div style={{ fontSize: 13, lineHeight: 1.5, padding: m.image_path ? '6px 10px 2px' : 0 }}>{m.content}</div>
+                  <div style={{ fontSize: 14, lineHeight: 1.5, padding: m.image_path ? '6px 10px 2px' : 0 }}>{m.content}</div>
                 )}
                 <div style={{ fontSize: 10, opacity: 0.7, marginTop: 3, textAlign: 'right', padding: m.image_path ? '0 8px 4px' : 0 }}>{fmtTime(m.created_at)}</div>
               </div>
             </div>
           )
         })}
-        <div ref={bottomRef} />
       </div>
 
-      <form onSubmit={handleSend} style={{ padding: '16px 28px', borderTop: `1px solid ${T.border}`, background: T.white, display: 'flex', gap: 10, alignItems: 'center' }}>
-        <input
-          ref={fileInputRef}
-          type="file"
-          accept="image/png,image/jpeg"
-          onChange={handleAttach}
-          style={{ display: 'none' }}
-        />
-        <button
-          type="button"
-          onClick={() => fileInputRef.current?.click()}
-          disabled={attaching || sending}
-          aria-label="Attach photo"
-          style={{
-            width: 38,
-            height: 38,
-            flexShrink: 0,
-            borderRadius: 8,
-            border: 'none',
-            background: T.surfaceLow,
-            color: T.muted,
-            cursor: attaching ? 'default' : 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-          }}
-        >
-          <Paperclip size={18} aria-hidden />
-        </button>
-        <input
-          value={draft}
-          onChange={e => setDraft(e.target.value)}
-          placeholder="Type a message..."
-          style={{
-            flex: 1,
-            padding: '10px 14px',
-            borderRadius: 8,
-            border: 'none',
-            background: T.surfaceLow,
-            outline: 'none',
-            fontSize: 13,
-            fontFamily: font.body,
-            color: T.onSurface,
-          }}
-        />
-        <Btn type="submit" disabled={!draft.trim()} pending={sending}>
-          {sending ? 'Sending…' : 'Send'}
-        </Btn>
-      </form>
-      {error && <p style={{ color: T.red, fontSize: 12, padding: '0 28px 10px' }}>{error}</p>}
+      <div className="chat-composer" style={{ borderTop: `1px solid ${T.border}`, background: T.white }}>
+        {error && <p role="alert" style={{ color: T.red, fontSize: 13, margin: '0 0 8px' }}>{error}</p>}
+        <form onSubmit={handleSend} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
+          <input ref={fileInputRef} type="file" accept="image/png,image/jpeg" onChange={handleAttach} style={{ display: 'none' }} />
+          <button
+            type="button"
+            onClick={() => fileInputRef.current?.click()}
+            disabled={attaching || sending}
+            aria-label="Attach photo"
+            aria-busy={attaching || undefined}
+            style={{
+              width: 44,
+              height: 44,
+              flexShrink: 0,
+              borderRadius: 8,
+              border: 'none',
+              background: T.surfaceLow,
+              color: T.muted,
+              cursor: attaching ? 'default' : 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {attaching ? <span className="btn-spin" style={{ margin: 0 }} aria-hidden="true" /> : <Paperclip size={18} aria-hidden />}
+          </button>
+          <textarea
+            ref={inputRef}
+            value={draft}
+            onChange={e => setDraft(e.target.value)}
+            onKeyDown={handleKeyDown}
+            rows={1}
+            aria-label="Message"
+            placeholder="Type a message..."
+            style={{
+              flex: 1,
+              minWidth: 0,
+              minHeight: 44,
+              maxHeight: 140,
+              resize: 'none',
+              padding: '10px 14px',
+              borderRadius: 8,
+              border: 'none',
+              background: T.surfaceLow,
+              outlineColor: T.primary,
+              fontSize: 16,
+              lineHeight: '24px',
+              fontFamily: font.body,
+              color: T.onSurface,
+            }}
+          />
+          {/* Pressing Send must not blur the textarea and drop the keyboard. */}
+          <div onMouseDown={e => e.preventDefault()}>
+            <Btn type="submit" disabled={!draft.trim()} pending={sending} style={{ minHeight: 44, minWidth: 64 }}>
+              {sending ? 'Sending…' : 'Send'}
+            </Btn>
+          </div>
+        </form>
+      </div>
     </div>
   )
 }

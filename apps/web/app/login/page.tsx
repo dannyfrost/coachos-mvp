@@ -38,7 +38,7 @@ export default function LoginPage() {
         display: 'flex',
         justifyContent: 'center',
         alignItems: 'center',
-        minHeight: '100vh',
+        minHeight: '100dvh',
         background: T.surface,
         fontFamily: font.body,
         padding: 16,
@@ -106,7 +106,7 @@ export default function LoginPage() {
         </Btn>
         <div style={{ marginTop: 20, textAlign: 'center', fontSize: 13, color: T.muted }}>
           New coach?{' '}
-          <a href="/signup" style={{ color: T.primary, fontWeight: 600, textDecoration: 'none' }}>
+          <a href="/signup" className="tap" style={{ display: 'inline-flex', alignItems: 'center', color: T.primary, fontWeight: 600, textDecoration: 'none' }}>
             Create an account
           </a>
         </div>

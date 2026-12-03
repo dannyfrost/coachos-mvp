@@ -215,7 +215,7 @@ export default function DashboardClient({
                 style={{ border: 'none', background: 'transparent', outline: 'none', fontSize: 13, color: T.onSurface, fontFamily: font.body, width: '100%' }}
               />
             </div>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {FILTERS.map(f => (
                 <button
                   key={f}
@@ -242,7 +242,7 @@ export default function DashboardClient({
           {sortedAndFiltered.length === 0 ? (
             <Card style={{ textAlign: 'center', color: T.muted, fontSize: 13, padding: '40px 24px' }}>No clients match your filter.</Card>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: 16 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))', gap: 16 }}>
               {sortedAndFiltered.map(card => {
                 const client = clientMap.get(card.client_id)
                 const clientName = client?.full_name?.trim() || 'Unknown'
