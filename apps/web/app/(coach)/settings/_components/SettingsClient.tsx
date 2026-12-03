@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { createSupabaseBrowserClient } from '@coaching/supabase/browser'
 import { T, font, Card, Btn, FieldLabel, inputStyle } from '../../../../lib/design-system'
+import { enablePush } from '../../../../lib/push'
 
 const TIMEZONES =
   typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : ['UTC', 'America/New_York', 'Europe/London']
@@ -71,6 +72,25 @@ export default function SettingsClient(initial: Props) {
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const [pushBusy, setPushBusy] = useState(false)
+  const [pushMsg, setPushMsg] = useState<string | null>(null)
+
+  async function handleEnablePush() {
+    setPushBusy(true)
+    setPushMsg(null)
+    const r = await enablePush()
+    setPushBusy(false)
+    setPushMsg(
+      r === 'granted'
+        ? 'Notifications enabled on this device.'
+        : r === 'denied'
+          ? 'Blocked. Allow notifications for this site in your browser settings.'
+          : r === 'unsupported'
+            ? 'This browser does not support push notifications.'
+            : 'Could not enable. Try again.'
+    )
+  }
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault()
     setSaving(true)
@@ -127,6 +147,17 @@ export default function SettingsClient(initial: Props) {
             <input type="email" value={initial.coachEmail} readOnly style={{ ...inputStyle, color: T.muted, cursor: 'not-allowed' }} />
             <p style={{ fontSize: 11, color: T.muted, marginTop: 6 }}>Your name and sign-in email. Contact support to change these.</p>
           </div>
+        </Card>
+
+        <Card style={{ marginBottom: 16 }}>
+          <h2 style={{ margin: '0 0 8px', fontFamily: font.heading, fontWeight: 800, fontSize: 16, color: T.onSurface }}>Notifications</h2>
+          <p style={{ fontSize: 12, color: T.muted, margin: '0 0 12px' }}>
+            Get a browser notification on this device when a client messages you. On iPhone, add this site to your Home Screen first.
+          </p>
+          <Btn type="button" onClick={handleEnablePush} disabled={pushBusy} pending={pushBusy}>
+            {pushBusy ? 'Enabling…' : 'Enable notifications'}
+          </Btn>
+          {pushMsg && <p style={{ fontSize: 12, color: T.onSurfaceVar, marginTop: 10 }}>{pushMsg}</p>}
         </Card>
 
         <Card style={{ marginBottom: 16 }}>

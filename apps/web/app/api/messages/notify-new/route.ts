@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import webpush from 'web-push'
 import { createServiceRoleClient } from '@coaching/supabase/server'
 import { sendNewMessageEmail } from '../../../../lib/email/send-new-message-email'
 
@@ -76,6 +77,55 @@ export async function POST(req: NextRequest) {
     }
 
     const senderName = sender?.full_name ?? 'Someone'
+
+    // Additive: Web Push to recipient's browser subscriptions.
+    // Fully self-contained and wrapped so a failure never affects the
+    // email / expo-push paths or return values below.
+    try {
+      const vapidPublic = process.env.VAPID_PUBLIC_KEY
+      const vapidPrivate = process.env.VAPID_PRIVATE_KEY
+      const vapidSubject = process.env.VAPID_SUBJECT
+      if (vapidPublic && vapidPrivate && vapidSubject) {
+        webpush.setVapidDetails(vapidSubject, vapidPublic, vapidPrivate)
+
+        const { data: subs } = await serviceClient
+          .from('push_subscriptions')
+          .select('endpoint, p256dh, auth')
+          .eq('user_id', message.recipient_id)
+
+        const pushBody =
+          message.content.length > 100
+            ? `${message.content.slice(0, 100)}…`
+            : message.content
+        const pushPayload = JSON.stringify({
+          title: senderName,
+          body: pushBody,
+          url: '/messages',
+        })
+
+        for (const sub of subs ?? []) {
+          try {
+            await webpush.sendNotification(
+              {
+                endpoint: sub.endpoint,
+                keys: { p256dh: sub.p256dh, auth: sub.auth },
+              },
+              pushPayload
+            )
+          } catch (pushErr) {
+            const statusCode = (pushErr as { statusCode?: number })?.statusCode
+            if (statusCode === 404 || statusCode === 410) {
+              await serviceClient
+                .from('push_subscriptions')
+                .delete()
+                .eq('endpoint', sub.endpoint)
+            }
+          }
+        }
+      }
+    } catch (webPushErr) {
+      console.error('WEB PUSH BLOCK EXCEPTION', webPushErr)
+    }
 
     // 4. Branch on recipient role_type
     if (recipient.role_type === 'coach') {

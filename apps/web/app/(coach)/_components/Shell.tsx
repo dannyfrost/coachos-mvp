@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutDashboard,
@@ -50,26 +50,111 @@ const MORE_NAV: NavItem[] = NAV.filter((item) => !BOTTOM_NAV.some((b) => b.id ==
 
 const ICON_SIZE = 18
 
+function UnreadBadge({ n, overlay = false }: { n: number; overlay?: boolean }) {
+  if (n <= 0) return null
+  return (
+    <span
+      style={{
+        ...(overlay
+          ? { position: 'absolute', top: 6, right: '50%', marginRight: -18 }
+          : {}),
+        minWidth: 18,
+        height: 18,
+        padding: '0 5px',
+        borderRadius: 9,
+        background: T.red,
+        color: '#fff',
+        fontSize: 10,
+        fontWeight: 700,
+        display: 'inline-flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontFamily: font.body,
+        lineHeight: 1,
+      }}
+    >
+      {n > 99 ? '99+' : n}
+    </span>
+  )
+}
+
 export function Shell({
+  coachId,
   coachName,
   workspaceName,
   activeClientCount,
+  initialUnread,
   children,
 }: {
+  coachId: string
   coachName: string
   workspaceName: string
   activeClientCount: number
+  initialUnread: number
   children: React.ReactNode
 }) {
   const pathname = usePathname()
   const router = useRouter()
   const [navOpen, setNavOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
+  const [unread, setUnread] = useState(initialUnread)
+  const [toast, setToast] = useState<string | null>(null)
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
     setNavOpen(false)
     setMoreOpen(false)
   }, [pathname])
+
+  // Live unread count: re-count from the server. Called on mount, on every
+  // navigation (so opening a thread and marking it read updates the badge),
+  // and whenever a realtime INSERT arrives.
+  const refreshUnread = useCallback(async () => {
+    const supabase = createSupabaseBrowserClient()
+    const { count } = await supabase
+      .from('messages')
+      .select('*', { count: 'exact', head: true })
+      .eq('recipient_id', coachId)
+      .is('read_at', null)
+    if (typeof count === 'number') setUnread(count)
+  }, [coachId])
+
+  // Recount on navigation (catches reads performed in a conversation).
+  useEffect(() => {
+    refreshUnread()
+  }, [pathname, refreshUnread])
+
+  // Realtime: a new message addressed to this coach bumps the badge + toasts.
+  useEffect(() => {
+    const supabase = createSupabaseBrowserClient()
+    const channel = supabase
+      .channel(`coach-msgs-${coachId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'messages',
+          filter: `recipient_id=eq.${coachId}`,
+        },
+        (payload) => {
+          refreshUnread()
+          const row = payload.new as { content?: string }
+          const text = row?.content
+            ? row.content.length > 80
+              ? `${row.content.slice(0, 80)}…`
+              : row.content
+            : 'New message'
+          setToast(text)
+          if (toastTimer.current) clearTimeout(toastTimer.current)
+          toastTimer.current = setTimeout(() => setToast(null), 4500)
+        }
+      )
+      .subscribe()
+    return () => {
+      supabase.removeChannel(channel)
+    }
+  }, [coachId, refreshUnread])
 
   useEffect(() => {
     function handleResize() {
@@ -189,6 +274,7 @@ export function Shell({
                   >
                     {item.label}
                   </span>
+                  {item.id === 'messages' && <UnreadBadge n={unread} />}
                   {item.soon && (
                     <span style={{ background: T.surfaceHigh, color: T.muted, fontFamily: font.body, fontSize: 9, fontWeight: 700, borderRadius: 8, padding: '1px 6px' }}>
                       SOON
@@ -232,6 +318,7 @@ export function Shell({
               href={item.href}
               aria-current={active ? 'page' : undefined}
               style={{
+                position: 'relative',
                 flex: 1,
                 display: 'flex',
                 flexDirection: 'column',
@@ -242,6 +329,7 @@ export function Shell({
               }}
             >
               <item.Icon size={20} color={active ? T.primary : T.onSurfaceVar} strokeWidth={active ? 2.4 : 2} />
+              {item.id === 'messages' && <UnreadBadge n={unread} overlay />}
               <span
                 style={{
                   fontFamily: font.body,
@@ -370,6 +458,35 @@ export function Shell({
         </div>
         <div style={{ flex: 1, overflowY: 'auto' }}>{children}</div>
       </div>
+
+      {toast && (
+        <div
+          role="status"
+          onClick={() => {
+            setToast(null)
+            router.push('/messages')
+          }}
+          style={{
+            position: 'fixed',
+            right: 20,
+            bottom: 80,
+            zIndex: 60,
+            maxWidth: 320,
+            background: T.onSurface,
+            color: '#fff',
+            borderRadius: 10,
+            padding: '12px 14px',
+            boxShadow: '0 8px 24px rgba(0,0,0,0.18)',
+            cursor: 'pointer',
+            fontFamily: font.body,
+          }}
+        >
+          <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 2 }}>New message</div>
+          <div style={{ fontSize: 12, opacity: 0.85, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {toast}
+          </div>
+        </div>
+      )}
     </div>
   )
 }
