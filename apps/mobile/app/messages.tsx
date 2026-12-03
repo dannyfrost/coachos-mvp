@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createMobileSupabaseClient } from '@coaching/supabase/mobile';
 import {
   Theme,
@@ -46,6 +47,7 @@ function fmtTime(iso: string): string {
 
 export default function MessagesScreen() {
   const T = useTheme();
+  const insets = useSafeAreaInsets();
   const styles = useMemo(() => makeStyles(T), [T]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(false);
@@ -227,10 +229,10 @@ export default function MessagesScreen() {
         style={StyleSheet.absoluteFill}
       />
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={{ flex: 1, backgroundColor: 'transparent' }}
       >
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: insets.top + 12 }]}>
         <TouchableOpacity
           onPress={() => router.back()}
           accessibilityRole="button"
@@ -357,7 +359,7 @@ export default function MessagesScreen() {
         </ScrollView>
       )}
 
-      <View style={styles.composerContainer}>
+      <View style={[styles.composerContainer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
         {sendError !== null && (
           <Text style={styles.sendErrorText}>{sendError}</Text>
         )}
