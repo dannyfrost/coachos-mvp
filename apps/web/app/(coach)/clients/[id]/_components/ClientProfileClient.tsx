@@ -72,6 +72,7 @@ type MealEntryData = {
   meal_type: 'breakfast' | 'lunch' | 'dinner' | 'snack'
   description: string | null
   photo_key: string | null
+  slot: number | null
 }
 
 export type ClientProfileClientProps = {
@@ -446,13 +447,18 @@ export default function ClientProfileClient({
                       {fmtLogDate(date)}
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                      {MEAL_ORDER.map(mType => {
-                        const entry = dayEntries.find(e => e.meal_type === mType)
-                        if (!entry) return null
+                      {MEAL_ORDER.flatMap(mType =>
+                        mType === 'snack'
+                          ? dayEntries.filter(e => e.meal_type === 'snack').sort((a, b) => (a.slot ?? 1) - (b.slot ?? 1))
+                          : dayEntries.filter(e => e.meal_type === mType).slice(0, 1)
+                      ).map(entry => {
+                        const mType = entry.meal_type
+                        // legacy snack rows have slot null -> Snack 1
+                        const mealLabel = mType === 'snack' ? `Snack ${entry.slot ?? 1}` : MEAL_LABELS[mType]
                         const photoUrl = entry.photo_key ? photoUrlMap[entry.photo_key] : undefined
                         return (
                           <div
-                            key={mType}
+                            key={entry.id}
                             style={{
                               padding: '10px 14px',
                               background: T.surfaceLow,
@@ -465,7 +471,7 @@ export default function ClientProfileClient({
                           >
                             <div style={{ flex: 1 }}>
                               <div style={{ fontSize: 12, fontWeight: 700, color: T.primary, marginBottom: 4 }}>
-                                {MEAL_LABELS[mType]}
+                                {mealLabel}
                               </div>
                               <p style={{ margin: 0, fontSize: 13, color: T.onSurfaceVar, lineHeight: 1.5 }}>
                                 {entry.description ? truncate(entry.description, 300) : <span style={{ color: T.muted, fontStyle: 'italic' }}>No description</span>}
@@ -475,7 +481,7 @@ export default function ClientProfileClient({
                               // eslint-disable-next-line @next/next/no-img-element
                               <img
                                 src={photoUrl}
-                                alt={`${MEAL_LABELS[mType]} photo`}
+                                alt={`${mealLabel} photo`}
                                 width={48}
                                 height={48}
                                 style={{ width: 48, height: 48, objectFit: 'cover', borderRadius: 8, cursor: 'pointer', flexShrink: 0 }}

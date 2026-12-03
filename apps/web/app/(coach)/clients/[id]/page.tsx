@@ -87,7 +87,7 @@ export default async function ClientProfilePage({ params }: { params: { id: stri
 
     supabase
       .from('meal_entries')
-      .select('id, log_date, meal_type, description, photo_key')
+      .select('id, log_date, meal_type, slot, description, photo_key')
       .eq('client_id', params.id)
       .order('log_date', { ascending: false })
       .limit(60),
@@ -184,6 +184,7 @@ export default async function ClientProfilePage({ params }: { params: { id: stri
       meal_type: m.meal_type,
       description: m.description ?? null,
       photo_key: m.photo_key ?? null,
+      slot: m.slot ?? null,
     })),
   };
 
