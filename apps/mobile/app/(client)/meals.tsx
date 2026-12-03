@@ -16,6 +16,7 @@ import {
   Linking,
 } from 'react-native';
 import { pickPhoto } from '../../lib/pickPhoto';
+import { getTodayISO } from '../../lib/stats';
 import MealCamera from '../../components/MealCamera';
 import DayMenuBar from '../../components/DayMenuBar';
 import MenuLines from '../../components/MenuLines';
@@ -131,7 +132,7 @@ export default function MealsScreen() {
     ]).start();
   };
 
-  const todayISO = new Date().toISOString().slice(0, 10);
+  const todayISO = getTodayISO();
 
   const loadData = useCallback(async (opts?: { silent?: boolean }) => {
     if (!opts?.silent) setLoading(true);

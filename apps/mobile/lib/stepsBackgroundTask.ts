@@ -5,6 +5,7 @@ import { readTodaySteps } from './stepsHealthConnect';
 import { decideStepsSync } from './stepsSync';
 import { isManualOverrideActiveToday } from './stepsManualOverride';
 import { getTodayISO } from './stats';
+import { updateTodayLog } from './todayLog';
 
 /**
  * Background half of steps auto-sync. Runs independently of any
@@ -39,9 +40,7 @@ TaskManager.defineTask(STEPS_BACKGROUND_TASK, async () => {
       return BackgroundTask.BackgroundTaskResult.Success;
     }
 
-    const { error } = await supabase.rpc('update_today_log', {
-      p_steps: decision.value,
-    });
+    const { error } = await updateTodayLog(supabase, { p_steps: decision.value }, today);
 
     if (__DEV__ && error) {
       console.log('[stepsBackgroundTask] update_today_log failed', error);

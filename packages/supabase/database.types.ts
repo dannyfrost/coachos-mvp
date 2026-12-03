@@ -1238,6 +1238,7 @@ export type Database = {
       }
       update_today_log: {
         Args: {
+          p_log_date?: string
           p_meal_description?: string
           p_meal_photo_key?: string
           p_questions?: string

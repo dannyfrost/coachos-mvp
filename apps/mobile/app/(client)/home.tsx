@@ -72,6 +72,7 @@ import {
   getTodayISO,
   getYesterdayISO,
 } from '../../lib/stats';
+import { updateTodayLog } from '../../lib/todayLog';
 import { initialStepsOcrState, reduceStepsOcrState } from '../../lib/stepsOcrState';
 import {
   isHealthConnectAvailable,
@@ -759,7 +760,7 @@ export default function HomeScreen() {
         setSteps(String(steps));
         setSubmitSuccess(false);
         const supabase = createMobileSupabaseClient();
-        const { error } = await supabase.rpc('update_today_log', { p_steps: steps });
+        const { error } = await updateTodayLog(supabase, { p_steps: steps }, today);
         if (error) {
           if (manual) setStepsSyncError(true);
           console.log('[stepsForegroundSync] update_today_log failed', error);
@@ -1370,7 +1371,7 @@ export default function HomeScreen() {
       let dailyLogSuccess = false;
       let mealSuccess = false;
 
-      const { error: rpcError } = await supabase.rpc('update_today_log', args);
+      const { error: rpcError } = await updateTodayLog(supabase, args, todayISO);
       if (!rpcError) {
         dailyLogSuccess = true;
         if (args.p_weight !== undefined || args.p_questions) setSubmittedDay(todayISO);
