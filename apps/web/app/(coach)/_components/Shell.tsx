@@ -107,7 +107,10 @@ export function Shell({
   }
 
   return (
-    <div style={{ display: 'flex', height: '100vh', background: T.surface, fontFamily: font.body }}>
+    <div
+      className={`shell-root${pathname.startsWith('/messages/') ? ' shell-chat' : ''}`}
+      style={{ display: 'flex', background: T.surface, fontFamily: font.body }}
+    >
       <div
         className={`shell-overlay${navOpen ? ' is-open' : ''}`}
         onClick={() => setNavOpen(false)}
@@ -160,7 +163,7 @@ export function Shell({
                   href={item.soon ? undefined : item.href}
                   onClick={item.soon ? (e) => e.preventDefault() : undefined}
                   aria-current={active ? 'page' : undefined}
-                  className="shell-navitem"
+                  className="shell-navitem tap"
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -208,6 +211,7 @@ export function Shell({
             </div>
             <button
               onClick={handleSignOut}
+              className="tap"
               style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 11, color: T.muted, textDecoration: 'underline' }}
             >
               Sign out
@@ -218,11 +222,7 @@ export function Shell({
 
       <nav
         className="shell-bottombar shell-glass-bar"
-        style={{
-          height: 60,
-          alignItems: 'stretch',
-          padding: '0 4px',
-        }}
+        style={{ alignItems: 'stretch' }}
       >
         {BOTTOM_NAV.map((item) => {
           const active = pathname.startsWith(item.href)
@@ -295,7 +295,7 @@ export function Shell({
             position: 'fixed',
             left: 0,
             right: 0,
-            bottom: 60,
+            bottom: 'var(--bottombar)',
             zIndex: 41,
             borderRadius: '10px 10px 0 0',
             padding: '8px 8px 4px',
@@ -308,6 +308,7 @@ export function Shell({
                 key={item.id}
                 href={item.href}
                 aria-current={active ? 'page' : undefined}
+                className="tap"
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -335,15 +336,13 @@ export function Shell({
         </div>
       )}
 
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0 }}>
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0 }}>
         <div
           className="shell-topbar shell-glass-bar"
           style={{
-            height: 60,
             display: 'flex',
             alignItems: 'center',
             gap: 14,
-            padding: '0 28px',
             flexShrink: 0,
           }}
         >
@@ -368,7 +367,7 @@ export function Shell({
           </button>
           <h1 style={{ margin: 0, fontFamily: font.heading, fontWeight: 700, fontSize: 18, color: T.onSurface }}>{title}</h1>
         </div>
-        <div style={{ flex: 1, overflowY: 'auto' }}>{children}</div>
+        <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>{children}</div>
       </div>
     </div>
   )

@@ -24,6 +24,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
+  // Android Chrome: shrink the layout (not overlay it) when the keyboard opens.
+  interactiveWidget: 'resizes-content',
 }
 
 export default function RootLayout({

@@ -105,7 +105,7 @@ function InviteModal({ onClose }: { onClose: () => void }) {
           <button
             onClick={onClose}
             aria-label="Close"
-            style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', padding: 2, color: T.muted }}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 2, color: T.muted }}
           >
             <X size={20} aria-hidden />
           </button>
@@ -242,7 +242,7 @@ export default function ClientsClient({ clients }: { clients: ClientRow[] }) {
             background: T.white,
             borderRadius: 8,
             padding: '8px 14px',
-            flex: 1,
+            flex: '1 1 220px',
             maxWidth: 320,
           }}
         >
@@ -285,6 +285,7 @@ export default function ClientsClient({ clients }: { clients: ClientRow[] }) {
       <Card style={{ padding: 0, overflow: 'hidden' }}>
        <div className="table-scroll">
         <div
+          className="rt-head"
           style={{
             display: 'grid',
             gridTemplateColumns: '2fr 1fr 1fr 80px 1fr 1fr 170px',
@@ -316,7 +317,7 @@ export default function ClientsClient({ clients }: { clients: ClientRow[] }) {
             return (
               <div
                 key={c.id}
-                className="enter"
+                className="enter rt-row"
                 style={{
                   display: 'grid',
                   gridTemplateColumns: '2fr 1fr 1fr 80px 1fr 1fr 170px',
@@ -331,20 +332,24 @@ export default function ClientsClient({ clients }: { clients: ClientRow[] }) {
                   <div style={{ fontWeight: 600, fontSize: 14, color: T.onSurface }}>{pu.full_name}</div>
                   <div style={{ fontSize: 11, color: T.muted }}>{pu.email}</div>
                 </div>
-                <StatusWord status={status ?? pu.status} />
-                <span style={{ fontSize: 13, color: T.onSurface }}>{c.assistantName ?? '—'}</span>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-                  {c.flash ? (
-                    <>
-                      <FlashDot status={c.flash.status} />
-                      <StatusWord status={c.flash.status} />
-                    </>
-                  ) : (
-                    <span style={{ fontSize: 13, color: T.muted }}>—</span>
-                  )}
+                <div data-label="Status">
+                  <StatusWord status={status ?? pu.status} />
                 </div>
-                <span style={{ fontSize: 13, color: T.onSurface }}>{fmtDate(c.flash?.last_log_at)}</span>
-                <div>
+                <div data-label="Assistant" style={{ fontSize: 13, color: T.onSurface }}>{c.assistantName ?? '—'}</div>
+                <div data-label="Flash">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
+                    {c.flash ? (
+                      <>
+                        <FlashDot status={c.flash.status} />
+                        <StatusWord status={c.flash.status} />
+                      </>
+                    ) : (
+                      <span style={{ fontSize: 13, color: T.muted }}>—</span>
+                    )}
+                  </div>
+                </div>
+                <div data-label="Last log" style={{ fontSize: 13, color: T.onSurface }}>{fmtDate(c.flash?.last_log_at)}</div>
+                <div data-label="Subscription">
                   {c.subscription ? (
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                       <StatusWord status={c.subscription.status} />
@@ -354,7 +359,7 @@ export default function ClientsClient({ clients }: { clients: ClientRow[] }) {
                     <span style={{ fontSize: 13, color: T.muted }}>—</span>
                   )}
                 </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
+                <div className="rt-actions" style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-start' }}>
                   <a href={`/clients/${c.id}`} style={{ textDecoration: 'none' }}>
                     <Btn small variant="primary">
                       Profile

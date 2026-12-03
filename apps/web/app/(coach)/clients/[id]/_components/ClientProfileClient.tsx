@@ -222,7 +222,7 @@ export default function ClientProfileClient({
 
   return (
     <div className="page-pad" style={{ maxWidth: 900, margin: '0 auto' }}>
-      <a href="/clients" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: T.primary, fontWeight: 600, fontSize: 13, marginBottom: 18, textDecoration: 'none' }}>
+      <a href="/clients" className="tap" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: T.primary, fontWeight: 600, fontSize: 13, marginBottom: 18, textDecoration: 'none' }}>
         <ChevronLeft size={16} strokeWidth={2.5} aria-hidden />
         Back to Clients
       </a>
@@ -230,16 +230,16 @@ export default function ClientProfileClient({
       <div className="profile-header-grid" style={{ marginBottom: 20 }}>
         <Card>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
-            <div style={{ display: 'flex', gap: 14, alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 14, alignItems: 'center', minWidth: 0 }}>
               <Avatar initials={initialsOf(platformUser.full_name)} size={52} />
-              <div>
+              <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
                 <h2 style={{ margin: 0, fontFamily: font.heading, fontWeight: 800, fontSize: 20, color: T.onSurface }}>{platformUser.full_name}</h2>
                 <p style={{ margin: '3px 0 0', fontSize: 13, color: T.muted }}>
                   {platformUser.email} · Member since {fmtDate(clientCreatedAt)}
                 </p>
               </div>
             </div>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <StatusWord status={displayStatus} />
               {displayStatus === 'active' && (
                 <Btn small variant="danger" onClick={handlePause} disabled={actionLoading} pending={actionLoading}>
@@ -306,7 +306,7 @@ export default function ClientProfileClient({
               <p style={{ fontSize: 13, color: T.muted, margin: 0 }}>Flash card data not yet computed.</p>
             ) : (
               <>
-                <div style={{ display: 'flex', gap: 16, marginBottom: 8, fontSize: 12, color: T.muted }}>
+                <div style={{ display: 'flex', gap: 16, marginBottom: 8, fontSize: 12, color: T.muted, flexWrap: 'wrap' }}>
                   <span>Last log: {fmtDate(flashCard.last_log_at)}</span>
                   <span>Computed: {fmtDate(flashCard.computed_at)}</span>
                 </div>
@@ -404,9 +404,9 @@ export default function ClientProfileClient({
                             <img
                               src={weightPhotoUrl}
                               alt="Weight scale photo"
-                              width={24}
-                              height={24}
-                              style={{ width: 24, height: 24, objectFit: 'cover', borderRadius: 8, cursor: 'pointer' }}
+                              width={44}
+                              height={44}
+                              style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 8, cursor: 'pointer' }}
                               onClick={() => setLightboxUrl(weightPhotoUrl)}
                             />
                           )}
@@ -474,7 +474,7 @@ export default function ClientProfileClient({
                               gap: 12,
                             }}
                           >
-                            <div style={{ flex: 1 }}>
+                            <div style={{ flex: 1, minWidth: 0 }}>
                               <div style={{ fontSize: 12, fontWeight: 700, color: T.primary, marginBottom: 4 }}>
                                 {mealLabel}
                               </div>
@@ -527,12 +527,12 @@ export default function ClientProfileClient({
             className="modal-panel"
             src={lightboxUrl}
             alt="Meal photo"
-            style={{ maxHeight: '90vh', maxWidth: '90vw', objectFit: 'contain' }}
+            style={{ maxHeight: '90dvh', maxWidth: '90vw', objectFit: 'contain' }}
             onClick={e => e.stopPropagation()}
           />
           <button
             onClick={() => setLightboxUrl(null)}
-            style={{ position: 'absolute', top: 20, right: 24, background: 'none', border: 'none', color: '#fff', display: 'flex', cursor: 'pointer' }}
+            style={{ position: 'absolute', top: 'max(12px, env(safe-area-inset-top))', right: 'max(12px, env(safe-area-inset-right))', width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 8, background: 'rgba(0,0,0,0.5)', border: 'none', color: '#fff', display: 'flex', cursor: 'pointer' }}
             aria-label="Close photo"
           >
             <X size={28} aria-hidden />
@@ -682,7 +682,7 @@ function ClientReportPanel({
       <div>
         <SectionHeader>Messages</SectionHeader>
         <Card>
-          <div style={{ display: 'flex', gap: 20, marginBottom: lastMessage ? 12 : 0, fontSize: 12, color: T.muted }}>
+          <div style={{ display: 'flex', gap: 20, marginBottom: lastMessage ? 12 : 0, fontSize: 12, color: T.muted, flexWrap: 'wrap' }}>
             <span>{messages.length} total</span>
             <span>{messagesFromClient} from client</span>
             <span>{messages.length - messagesFromClient} from coach/staff</span>

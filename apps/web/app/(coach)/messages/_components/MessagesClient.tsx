@@ -71,7 +71,7 @@ export default function MessagesClient({ conversations }: { conversations: Conve
               <Avatar initials={initialsOf(c.participant_name)} size={40} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-                  <span style={{ fontWeight: 700, fontSize: 14, color: T.onSurface }}>{c.participant_name}</span>
+                  <span style={{ fontWeight: 700, fontSize: 14, color: T.onSurface, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.participant_name}</span>
                   <span style={{ fontSize: 11, color: T.muted, flexShrink: 0 }}>{fmtTime(c.last_message_at)}</span>
                 </div>
                 <div
