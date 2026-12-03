@@ -7,11 +7,13 @@ import {
   ScrollView,
   ActivityIndicator,
   KeyboardAvoidingView,
+  Image,
   Platform,
   StyleSheet,
 } from 'react-native';
 import { router } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
+import * as ImagePicker from 'expo-image-picker';
 import { ChevronLeft, Plus } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -27,14 +29,73 @@ import {
 import { Skeleton } from '../components/Skeleton';
 import { IconDoubleCheck } from '../lib/icons';
 
+const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
+
 export type MessageRow = {
   id: string;
   sender_id: string;
   recipient_id: string;
   content: string;
+  image_path: string | null;
   read_at: string | null;
   created_at: string;
 };
+
+// A stored chat photo: swaps its tenant-media key for a short-lived signed URL,
+// shows a skeleton while that resolves. Reuses /api/storage/signed-download-url.
+function ChatImage({ path, token }: { path: string; token: string | null }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    if (!token) return;
+    let alive = true;
+    (async () => {
+      try {
+        const res = await fetch(`${API_BASE}/api/storage/signed-download-url`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ path }),
+        });
+        if (!res.ok) throw new Error(String(res.status));
+        const body = (await res.json()) as { signed_url?: string };
+        if (alive && body.signed_url) setUrl(body.signed_url);
+        else if (alive) setFailed(true);
+      } catch {
+        if (alive) setFailed(true);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [path, token]);
+
+  if (failed) {
+    return (
+      <View style={chatImageStyles.failed}>
+        <Text style={chatImageStyles.failedText}>Photo unavailable</Text>
+      </View>
+    );
+  }
+  if (!url) return <Skeleton width={200} height={200} radius={12} />;
+  return <Image source={{ uri: url }} style={chatImageStyles.image} resizeMode="cover" />;
+}
+
+const chatImageStyles = StyleSheet.create({
+  image: { width: 200, height: 200, borderRadius: 12 },
+  failed: {
+    width: 200,
+    height: 120,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(127,127,127,0.15)',
+  },
+  failedText: { fontSize: 12, color: '#999', fontFamily: fontFamily.bodyMedium },
+});
 
 function fmtTime(iso: string): string {
   try {
@@ -62,10 +123,12 @@ export default function MessagesScreen() {
   const [userId, setUserId] = useState<string | null>(null);
   const [coachId, setCoachId] = useState<string | null>(null);
   const [coachName, setCoachName] = useState('Coach');
+  const [authToken, setAuthToken] = useState<string | null>(null);
 
   const [messages, setMessages] = useState<MessageRow[]>([]);
   const [draft, setDraft] = useState('');
   const [sending, setSending] = useState(false);
+  const [attaching, setAttaching] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
 
   const [loadingOlder, setLoadingOlder] = useState(false);
@@ -93,6 +156,7 @@ export default function MessagesScreen() {
 
     const uid = session.user.id;
     setUserId(uid);
+    setAuthToken(session.access_token);
 
     try {
       const { data: clientData, error: clientError } = await supabase
@@ -231,6 +295,85 @@ export default function MessagesScreen() {
     }
   };
 
+  // Pick a photo, upload it to tenant-media (same signed-upload-url flow as
+  // weight/meal photos), then send an image-only message referencing its key.
+  const handleAttach = async () => {
+    if (attaching || sending || !coachId || !userId) return;
+
+    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!perm.granted) {
+      setSendError('Photo permission denied. Enable it in Settings to attach.');
+      return;
+    }
+
+    const picked = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 0.7,
+    });
+    if (picked.canceled || !picked.assets?.[0]) return;
+    const asset = picked.assets[0];
+
+    setAttaching(true);
+    setSendError(null);
+    try {
+      const supabase = createMobileSupabaseClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session) {
+        setSendError('Could not attach photo. Try again.');
+        return;
+      }
+
+      const ext = asset.uri.toLowerCase().endsWith('.png') ? 'png' : 'jpeg';
+      const contentType = ext === 'png' ? 'image/png' : 'image/jpeg';
+      const blob = await fetch(asset.uri).then((r) => r.blob());
+      const path = `${coachId}/${userId}/${Date.now()}_chat.${ext}`;
+
+      const urlRes = await fetch(`${API_BASE}/api/storage/signed-upload-url`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ path, content_type: contentType, size: blob.size }),
+      });
+      if (!urlRes.ok) throw new Error(`signed-upload-url ${urlRes.status}`);
+      const { signed_url, path: confirmedPath } = (await urlRes.json()) as {
+        signed_url: string;
+        path: string;
+      };
+
+      const putRes = await fetch(signed_url, {
+        method: 'PUT',
+        headers: { 'Content-Type': contentType },
+        body: blob,
+      });
+      if (!putRes.ok) throw new Error(`photo PUT ${putRes.status}`);
+
+      const { data, error: sendErr } = await supabase.rpc('send_message', {
+        p_recipient_id: coachId,
+        p_content: '',
+        p_image_path: confirmedPath,
+      });
+      if (sendErr || !data || data.length === 0) {
+        setSendError('Could not send photo. Try again.');
+        return;
+      }
+
+      const newMsg = data[0] as MessageRow;
+      arrivedRef.current.add(newMsg.id);
+      setMessages((prev) => [...prev, newMsg]);
+      setTimeout(() => {
+        scrollViewRef.current?.scrollToEnd({ animated: true });
+      }, 50);
+    } catch {
+      setSendError('Could not send photo. Try again.');
+    } finally {
+      setAttaching(false);
+    }
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: T.screenBg }}>
       <LinearGradient
@@ -332,18 +475,25 @@ export default function MessagesScreen() {
                       style={[
                         styles.bubble,
                         isMine ? styles.bubbleMine : styles.bubbleTheirs,
+                        m.image_path ? styles.bubbleWithImage : null,
                       ]}
                     >
-                      <Text
-                        style={[
-                          styles.bubbleText,
-                          isMine
-                            ? styles.bubbleTextMine
-                            : styles.bubbleTextTheirs,
-                        ]}
-                      >
-                        {m.content}
-                      </Text>
+                      {m.image_path ? (
+                        <ChatImage path={m.image_path} token={authToken} />
+                      ) : null}
+                      {m.content ? (
+                        <Text
+                          style={[
+                            styles.bubbleText,
+                            isMine
+                              ? styles.bubbleTextMine
+                              : styles.bubbleTextTheirs,
+                            m.image_path ? styles.bubbleCaption : null,
+                          ]}
+                        >
+                          {m.content}
+                        </Text>
+                      ) : null}
                     </View>
                     <View
                       style={[
@@ -384,9 +534,19 @@ export default function MessagesScreen() {
           <Text style={styles.sendErrorText}>{sendError}</Text>
         )}
         <View style={styles.composerRow}>
-          <View style={styles.attachBtn} accessible accessibilityRole="button" accessibilityLabel="Attach">
-            <Plus size={22} color={T.muted} />
-          </View>
+          <TouchableOpacity
+            style={styles.attachBtn}
+            onPress={handleAttach}
+            disabled={attaching || sending}
+            accessibilityRole="button"
+            accessibilityLabel="Attach photo"
+          >
+            {attaching ? (
+              <ActivityIndicator size="small" color={T.muted} />
+            ) : (
+              <Plus size={22} color={T.muted} />
+            )}
+          </TouchableOpacity>
           <TextInput
             style={styles.composerInput}
             value={draft}
@@ -536,6 +696,14 @@ const makeStyles = (T: Theme) =>
     borderRadius: 18,
     paddingHorizontal: 14,
     paddingVertical: 10,
+  },
+  bubbleWithImage: {
+    padding: 4,
+  },
+  bubbleCaption: {
+    paddingHorizontal: 10,
+    paddingTop: 6,
+    paddingBottom: 2,
   },
   bubbleMine: {
     backgroundColor: T.primary,

@@ -579,6 +579,7 @@ export type Database = {
           content: string
           created_at: string
           id: string
+          image_path: string | null
           read_at: string | null
           recipient_id: string
           sender_id: string
@@ -588,6 +589,7 @@ export type Database = {
           content: string
           created_at?: string
           id?: string
+          image_path?: string | null
           read_at?: string | null
           recipient_id: string
           sender_id: string
@@ -597,6 +599,7 @@ export type Database = {
           content?: string
           created_at?: string
           id?: string
+          image_path?: string | null
           read_at?: string | null
           recipient_id?: string
           sender_id?: string
@@ -1011,6 +1014,7 @@ export type Database = {
           content: string
           created_at: string
           id: string
+          image_path: string | null
           read_at: string | null
           recipient_id: string
           sender_id: string
@@ -1102,12 +1106,17 @@ export type Database = {
       resolve_absence: { Args: { p_event_id: string }; Returns: undefined }
       revoke_invite: { Args: { p_client_id: string }; Returns: undefined }
       send_message: {
-        Args: { p_content: string; p_recipient_id: string }
+        Args: {
+          p_content: string
+          p_recipient_id: string
+          p_image_path?: string
+        }
         Returns: {
           coach_id: string
           content: string
           created_at: string
           id: string
+          image_path: string | null
           read_at: string | null
           recipient_id: string
           sender_id: string

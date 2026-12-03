@@ -33,6 +33,7 @@ export default async function ConversationPage({ params }: { params: { participa
       sender_id: m.sender_id,
       recipient_id: m.recipient_id,
       content: m.content,
+      image_path: m.image_path,
       read_at: m.read_at,
       created_at: m.created_at,
     }))
