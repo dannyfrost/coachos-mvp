@@ -1,6 +1,7 @@
 import { redirect } from 'next/navigation'
 import { cookies } from 'next/headers'
 import { createSupabaseServerClient } from '@coaching/supabase/ssr-server'
+import { isAlertVisible } from '../../../lib/alert-visibility'
 import AlertsClient, { AlertRow } from './_components/AlertsClient'
 
 export default async function AlertsPage() {
@@ -19,9 +20,10 @@ export default async function AlertsPage() {
 
   const { data: rawEvents, error } = await supabase
     .from('absence_events')
-    .select(
-      'id, client_id, trigger_date, level, action_taken, handled_by, created_at, resolved_at, clients!absence_events_client_coach_fkey(platform_users(full_name))'
-    )
+    // '*' so the page still loads before migration 032 adds checked_at / cleared_at.
+    .select('*, clients!absence_events_client_coach_fkey(platform_users(full_name))')
+    // Pending sorts first, so hidden history can never push open alerts past the API row cap.
+    .order('action_taken')
     .order('trigger_date', { ascending: false })
 
   if (error) {
@@ -29,14 +31,18 @@ export default async function AlertsPage() {
     return <p style={{ padding: 24, color: '#991b1b' }}>Failed to load alerts.</p>
   }
 
-  const handlerIds = [...new Set((rawEvents ?? []).map(e => e.handled_by).filter((v): v is string => !!v))]
+  const visible = (rawEvents ?? [])
+    .filter(e => isAlertVisible(e))
+    .sort((a, b) => b.trigger_date.localeCompare(a.trigger_date))
+
+  const handlerIds = [...new Set(visible.map(e => e.handled_by).filter((v): v is string => !!v))]
   const handlerMap = new Map<string, string>()
   if (handlerIds.length > 0) {
     const { data: handlers } = await supabase.from('platform_users').select('id, full_name').in('id', handlerIds)
     ;(handlers ?? []).forEach(h => handlerMap.set(h.id, h.full_name))
   }
 
-  const events: AlertRow[] = (rawEvents ?? []).map(e => {
+  const events: AlertRow[] = visible.map(e => {
     const client = e.clients as { platform_users: { full_name: string } | null } | null
     return {
       id: e.id,

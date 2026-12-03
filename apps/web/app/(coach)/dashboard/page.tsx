@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createSupabaseServerClient } from '@coaching/supabase/ssr-server'
+import { isAlertVisible } from '../../../lib/alert-visibility'
 import DashboardClient from './_components/DashboardClient'
 import type { AttentionItem } from './_components/NeedsAttentionPanel'
 
@@ -105,12 +106,12 @@ export default async function DashboardPage() {
       .is('read_at', null),
     supabase
       .from('absence_events')
-      .select(
-        'id, client_id, trigger_date, level, action_taken, clients!absence_events_client_coach_fkey(platform_users(full_name))'
-      )
+      .select('*, clients!absence_events_client_coach_fkey(platform_users(full_name))')
       .neq('action_taken', 'resolved')
       .order('level', { ascending: false }) // '72h' > '48h' > '24h' lexically descending — matches urgency (most urgent first)
-      .limit(100),
+      .order('trigger_date', { ascending: false })
+      // Cleared/expired rows are filtered after the fetch, so fetch up to the API row cap.
+      .limit(1000),
   ])
 
   const flashCards: FlashCardData[] = (flashCardsRes.data ?? []).map(c => ({
@@ -176,7 +177,7 @@ export default async function DashboardPage() {
   // urgent distinct clients.
   const seenAttentionClients = new Set<string>()
   const attentionItems: AttentionItem[] = []
-  for (const e of attentionRes.data ?? []) {
+  for (const e of (attentionRes.data ?? []).filter(row => isAlertVisible(row))) {
     if (seenAttentionClients.has(e.client_id)) continue
     seenAttentionClients.add(e.client_id)
     const client = e.clients as { platform_users: { full_name: string } | null } | null

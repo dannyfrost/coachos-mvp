@@ -17,6 +17,8 @@ export type Database = {
       absence_events: {
         Row: {
           action_taken: Database["public"]["Enums"]["absence_action"]
+          checked_at: string | null
+          cleared_at: string | null
           client_id: string
           coach_id: string
           created_at: string
@@ -28,6 +30,8 @@ export type Database = {
         }
         Insert: {
           action_taken?: Database["public"]["Enums"]["absence_action"]
+          checked_at?: string | null
+          cleared_at?: string | null
           client_id: string
           coach_id: string
           created_at?: string
@@ -39,6 +43,8 @@ export type Database = {
         }
         Update: {
           action_taken?: Database["public"]["Enums"]["absence_action"]
+          checked_at?: string | null
+          cleared_at?: string | null
           client_id?: string
           coach_id?: string
           created_at?: string

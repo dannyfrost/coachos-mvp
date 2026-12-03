@@ -1,8 +1,10 @@
 'use client'
 
 import { useState } from 'react'
+import { CheckCheck, ListX, X } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@coaching/supabase/browser'
 import { T, font, Card, StatusWord, Btn } from '../../../../lib/design-system'
+import { CHECKED_VISIBLE_DAYS } from '../../../../lib/alert-visibility'
 
 type Level = '24h' | '48h' | '72h'
 type Action = 'pending' | 'message_sent' | 'escalated_to_coach' | 'resolved'
@@ -33,6 +35,9 @@ export default function AlertsClient({ events: initialEvents }: { events: AlertR
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [rowError, setRowError] = useState<Record<string, string>>({})
 
+  const [bulkLoading, setBulkLoading] = useState<'check' | 'clear' | null>(null)
+  const [bulkError, setBulkError] = useState('')
+
   const filtered = events.filter(e => {
     if (levelFilter !== 'all' && e.level !== levelFilter) return false
     if (statusFilter !== 'all' && e.action_taken !== statusFilter) return false
@@ -58,6 +63,74 @@ export default function AlertsClient({ events: initialEvents }: { events: AlertR
           ? { ...e, action_taken: action, resolved_at: action === 'resolved' ? new Date().toISOString() : e.resolved_at }
           : e
       )
+    )
+  }
+
+  const openCount = filtered.filter(e => e.action_taken === 'pending').length
+  const checkedCount = filtered.length - openCount
+
+  async function clearAlert(event: AlertRow) {
+    setActionLoading(event.id)
+    setRowError(prev => ({ ...prev, [event.id]: '' }))
+    const { data, error } = await createSupabaseBrowserClient()
+      .from('absence_events')
+      .update({ cleared_at: new Date().toISOString() })
+      .eq('id', event.id)
+      .neq('action_taken', 'pending')
+      .select('id')
+    setActionLoading(null)
+    // RLS silently skips rows the user may not update, so zero rows is a failure too.
+    if (error || !data?.length) {
+      setRowError(prev => ({ ...prev, [event.id]: error?.message ?? 'Could not clear this alert.' }))
+      return
+    }
+    setEvents(prev => prev.filter(e => e.id !== event.id))
+  }
+
+  async function bulk(kind: 'check' | 'clear') {
+    const count = kind === 'check' ? openCount : checkedCount
+    const noun = count === 1 ? 'alert' : 'alerts'
+    const message =
+      kind === 'check'
+        ? `Mark ${count} open ${noun} as checked? They are recorded as resolved and leave this list after ${CHECKED_VISIBLE_DAYS} days.`
+        : `Clear ${count} checked ${noun} from this list? History is kept in client profiles and reports.`
+    if (!window.confirm(message)) return
+
+    setBulkLoading(kind)
+    setBulkError('')
+    const supabase = createSupabaseBrowserClient()
+    const now = new Date().toISOString()
+    let patch: { action_taken: Action; resolved_at: string; handled_by: string } | { cleared_at: string }
+    if (kind === 'check') {
+      const { data } = await supabase.auth.getUser()
+      if (!data.user) {
+        setBulkLoading(null)
+        setBulkError('Your session expired. Sign in again.')
+        return
+      }
+      patch = { action_taken: 'resolved', resolved_at: now, handled_by: data.user.id }
+    } else {
+      patch = { cleared_at: now }
+    }
+
+    // Filter on the server instead of listing ids (a big backlog overflows the URL).
+    // The created_at bound leaves alerts that arrived after this page loaded untouched.
+    const newest = events.reduce((max, e) => (e.created_at > max ? e.created_at : max), '')
+    let query = supabase.from('absence_events').update(patch).lte('created_at', newest)
+    query = kind === 'check' ? query.eq('action_taken', 'pending') : query.neq('action_taken', 'pending').is('cleared_at', null)
+    if (levelFilter !== 'all') query = query.eq('level', levelFilter)
+    if (statusFilter !== 'all') query = query.eq('action_taken', statusFilter)
+    const { data, error } = await query.select('id')
+    setBulkLoading(null)
+    if (error || !data?.length) {
+      setBulkError(error?.message ?? 'No alerts were updated. You may not have permission for these clients.')
+      return
+    }
+    const ids = new Set(data.map(r => r.id))
+    setEvents(prev =>
+      kind === 'clear'
+        ? prev.filter(e => !ids.has(e.id))
+        : prev.map(e => (ids.has(e.id) ? { ...e, action_taken: 'resolved', resolved_at: now } : e))
     )
   }
 
@@ -90,7 +163,22 @@ export default function AlertsClient({ events: initialEvents }: { events: AlertR
             </option>
           ))}
         </select>
+        {openCount > 0 && (
+          <Btn small variant="success" onClick={() => bulk('check')} pending={bulkLoading === 'check'} disabled={bulkLoading !== null}>
+            <CheckCheck size={14} aria-hidden /> Mark all as checked ({openCount})
+          </Btn>
+        )}
+        {checkedCount > 0 && (
+          <Btn small variant="secondary" onClick={() => bulk('clear')} pending={bulkLoading === 'clear'} disabled={bulkLoading !== null}>
+            <ListX size={14} aria-hidden /> Clear all checked ({checkedCount})
+          </Btn>
+        )}
       </div>
+
+      <p style={{ fontSize: 12, color: T.muted, margin: '-8px 0 14px' }}>
+        Checked alerts disappear after {CHECKED_VISIBLE_DAYS} days. Open alerts stay until you check them.
+      </p>
+      {bulkError && <p role="alert" style={{ color: T.red, fontSize: 12, margin: '0 0 12px' }}>{bulkError}</p>}
 
       {filtered.length === 0 ? (
         <Card style={{ textAlign: 'center', color: T.muted, fontSize: 13, padding: '40px 24px' }}>No absence events.</Card>
@@ -117,7 +205,7 @@ export default function AlertsClient({ events: initialEvents }: { events: AlertR
                 </div>
 
                 <div style={{ fontSize: 12, color: T.muted, marginTop: 6 }}>
-                  {e.handled_by_name ? `Handled by ${e.handled_by_name}` : 'Not yet handled'}
+                  {e.handled_by_name ? `Handled by ${e.handled_by_name}` : e.action_taken === 'pending' ? 'Not yet handled' : 'Handled'}
                   {e.resolved_at && ` · Resolved ${fmtDate(e.resolved_at)}`}
                 </div>
 
@@ -143,6 +231,11 @@ export default function AlertsClient({ events: initialEvents }: { events: AlertR
                   <a href={`/messages/${e.client_id}`} style={{ textDecoration: 'none' }}>
                     <Btn small variant="ghost">Message Client</Btn>
                   </a>
+                  {e.action_taken !== 'pending' && (
+                    <Btn small variant="ghost" onClick={() => clearAlert(e)} disabled={actionLoading === e.id || bulkLoading !== null}>
+                      <X size={14} aria-hidden /> Clear
+                    </Btn>
+                  )}
                 </div>
               </Card>
             )
