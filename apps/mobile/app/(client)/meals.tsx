@@ -32,6 +32,7 @@ import {
   TAB_BAR_CLEARANCE,
 } from '../../lib/design-system';
 import { SkeletonGroup } from '../../components/Skeleton';
+import FadeInImage from '../../components/FadeInImage';
 import { notify } from '../../lib/haptics';
 import CompletionRing from '../../components/CompletionRing';
 import { DEFAULT_PLAN_SLOTS, PlanSlot, completionCount, parsePlanSlots, rowSlot, slotKey } from '../../lib/mealSlots';
@@ -514,7 +515,7 @@ export default function MealsScreen() {
                     accessibilityRole="button"
                     accessibilityLabel="View meal plan full screen"
                   >
-                    <Image source={{ uri: planUrl }} style={styles.planImage} resizeMode="contain" />
+                    <FadeInImage uri={planUrl} style={styles.planImage} />
                   </TouchableOpacity>
                 ) : (
                   <Btn variant="primary" small onPress={() => Linking.openURL(planUrl).catch(() => setPlanError('Could not open plan file. Try again.'))}>

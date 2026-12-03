@@ -11,6 +11,7 @@ import {
   StyleSheet,
 } from 'react-native';
 import { router } from 'expo-router';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { ChevronLeft, Plus } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -49,6 +50,9 @@ function fmtTime(iso: string): string {
   }
 }
 
+// Layout animations follow the system reduce-motion setting by default.
+const bubbleIn = FadeInDown.duration(180).withInitialValues({ transform: [{ translateY: 8 }] });
+
 export default function MessagesScreen() {
   const T = useTheme();
   const insets = useSafeAreaInsets();
@@ -70,6 +74,8 @@ export default function MessagesScreen() {
 
   const scrollViewRef = useRef<ScrollView>(null);
   const markedRef = useRef(new Set<string>());
+  // Messages that arrived while the screen was open; history never animates.
+  const arrivedRef = useRef(new Set<string>());
 
   const loadData = useCallback(async () => {
     setLoading(true);
@@ -212,6 +218,7 @@ export default function MessagesScreen() {
       }
 
       const newMsg = data[0] as MessageRow;
+      arrivedRef.current.add(newMsg.id);
       setMessages((prev) => [...prev, newMsg]);
       setDraft('');
       setTimeout(() => {
@@ -305,8 +312,9 @@ export default function MessagesScreen() {
             messages.map((m) => {
               const isMine = m.sender_id === userId;
               return (
-                <View
+                <Animated.View
                   key={m.id}
+                  entering={arrivedRef.current.has(m.id) ? bubbleIn : undefined}
                   style={[
                     styles.messageRow,
                     isMine ? styles.messageRowMine : styles.messageRowTheirs,
@@ -364,7 +372,7 @@ export default function MessagesScreen() {
                       )}
                     </View>
                   </View>
-                </View>
+                </Animated.View>
               );
             })
           )}

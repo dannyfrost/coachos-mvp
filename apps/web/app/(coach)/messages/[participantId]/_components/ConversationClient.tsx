@@ -37,6 +37,8 @@ export default function ConversationClient({
   const [hasMore, setHasMore] = useState(initialMessages.length >= 50)
   const bottomRef = useRef<HTMLDivElement>(null)
   const markedRef = useRef(new Set<string>())
+  // Messages that arrived while the page was open; history never animates.
+  const arrivedRef = useRef(new Set<string>())
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ block: 'end' })
@@ -67,6 +69,7 @@ export default function ConversationClient({
       setError('Could not send message. Try again.')
       return
     }
+    arrivedRef.current.add((data[0] as MessageRow).id)
     setMessages(prev => [...prev, data[0] as MessageRow])
     setDraft('')
     setTimeout(() => bottomRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' }), 50)
@@ -121,7 +124,7 @@ export default function ConversationClient({
         {messages.map(m => {
           const isMine = m.sender_id === currentUserId
           return (
-            <div key={m.id} style={{ display: 'flex', justifyContent: isMine ? 'flex-end' : 'flex-start' }}>
+            <div key={m.id} className={arrivedRef.current.has(m.id) ? 'enter' : undefined} style={{ display: 'flex', justifyContent: isMine ? 'flex-end' : 'flex-start' }}>
               <div
                 style={{
                   maxWidth: '60%',

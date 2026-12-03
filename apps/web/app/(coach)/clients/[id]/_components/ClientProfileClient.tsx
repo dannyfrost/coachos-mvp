@@ -376,6 +376,7 @@ export default function ClientProfileClient({
         ))}
       </div>
 
+      <div key={activeTab} className="tab-fade">
       {activeTab === 'overview' && (
         <>
           <SectionHeader>Daily Log Timeline</SectionHeader>
@@ -513,6 +514,7 @@ export default function ClientProfileClient({
           absenceEvents={absenceEvents}
         />
       )}
+      </div>
 
       {lightboxUrl !== null && (
         <div

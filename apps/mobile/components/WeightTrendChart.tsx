@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import Svg, { Path, Circle, Defs, LinearGradient, Stop } from 'react-native-svg';
 import { Theme, fontFamily, FieldLabel, useTheme } from '../lib/design-system';
 import { fmtDateShort } from '../lib/stats';
@@ -13,7 +14,19 @@ type WeightTrendChartProps = {
   points: WeightPoint[];
 };
 
+// Left-to-right draw-in: the clip slides in while the chart counter-slides, so the
+// line stays put. Runs on mount only; the static style is the fully drawn chart.
+const drawIn = (from: '-100%' | '100%') =>
+  ({
+    animationName: { from: { transform: [{ translateX: from }] }, to: { transform: [{ translateX: '0%' }] } },
+    animationDuration: '500ms',
+    animationTimingFunction: 'ease-out',
+  }) as const;
+const drawClip = drawIn('-100%');
+const drawContent = drawIn('100%');
+
 export default function WeightTrendChart({ points }: WeightTrendChartProps) {
+  const reduceMotion = useReducedMotion();
   const T = useTheme();
   const styles = useMemo(() => makeStyles(T), [T]);
   const validPoints = points.filter(
@@ -108,7 +121,8 @@ export default function WeightTrendChart({ points }: WeightTrendChartProps) {
         </View>
       </View>
 
-      <View style={styles.svgWrapper}>
+      <Animated.View style={[styles.svgWrapper, { overflow: 'hidden' }, reduceMotion ? null : drawClip]}>
+        <Animated.View style={reduceMotion ? null : drawContent}>
         <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`}>
           <Defs>
             <LinearGradient id="weightAreaGrad" x1="0" y1="0" x2="0" y2="1">
@@ -128,7 +142,8 @@ export default function WeightTrendChart({ points }: WeightTrendChartProps) {
           <Circle cx={last.x} cy={last.y} r={5} fill={T.primary} />
           <Circle cx={last.x} cy={last.y} r={3} fill={T.surface} />
         </Svg>
-      </View>
+        </Animated.View>
+      </Animated.View>
 
       {validPoints.length > 1 ? (
         <View style={styles.datesRow}>
