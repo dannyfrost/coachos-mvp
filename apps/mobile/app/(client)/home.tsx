@@ -1391,10 +1391,11 @@ export default function HomeScreen() {
               coach_id: coachId,
               log_date: todayISO,
               meal_type: selectedMealType,
+              slot: 1,
               description: mealDescription.trim() || null,
               photo_key: finalPhotoKey,
             },
-            { onConflict: 'client_id,log_date,meal_type' }
+            { onConflict: 'client_id,log_date,meal_type,slot' }
           );
 
         if (!upsertError) {

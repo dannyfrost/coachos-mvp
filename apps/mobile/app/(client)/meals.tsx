@@ -356,10 +356,11 @@ export default function MealsScreen() {
             coach_id: coachId,
             log_date: todayISO,
             meal_type: type,
+            slot: 1,
             description: card.description.trim() || null,
             photo_key: finalPhotoKey,
           },
-          { onConflict: 'client_id,log_date,meal_type' }
+          { onConflict: 'client_id,log_date,meal_type,slot' }
         );
 
       if (upsertError) {

@@ -525,6 +525,7 @@ export type Database = {
           log_date: string
           meal_type: Database["public"]["Enums"]["meal_type_enum"]
           photo_key: string | null
+          slot: number
         }
         Insert: {
           client_id: string
@@ -535,6 +536,7 @@ export type Database = {
           log_date: string
           meal_type: Database["public"]["Enums"]["meal_type_enum"]
           photo_key?: string | null
+          slot?: number
         }
         Update: {
           client_id?: string
@@ -545,6 +547,7 @@ export type Database = {
           log_date?: string
           meal_type?: Database["public"]["Enums"]["meal_type_enum"]
           photo_key?: string | null
+          slot?: number
         }
         Relationships: [
           {
