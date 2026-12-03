@@ -18,6 +18,7 @@ import { Theme, useTheme, fontFamily, translucentCardShadow, GlassSurface } from
 import { selection } from '../../lib/haptics';
 import * as Notifications from 'expo-notifications';
 import { slotFromReminderId } from '../../lib/mealReminders';
+import { isDailyLogReminderId } from '../../lib/dailyLogReminders';
 
 type CustomTabBarProps = MaterialTopTabBarProps;
 
@@ -199,10 +200,12 @@ function ClientTabs() {
   const T = useTheme();
   const tapped = Notifications.useLastNotificationResponse();
   useEffect(() => {
-    const slot = slotFromReminderId(tapped?.notification.request.identifier);
-    if (!slot) return;
+    const id = tapped?.notification.request.identifier;
+    const slot = slotFromReminderId(id);
+    if (!slot && !isDailyLogReminderId(id)) return;
     Notifications.clearLastNotificationResponseAsync().catch(() => {});
-    router.navigate({ pathname: '/(client)/meals', params: { snap: slot, at: String(Date.now()) } });
+    if (slot) router.navigate({ pathname: '/(client)/meals', params: { snap: slot, at: String(Date.now()) } });
+    else router.navigate('/(client)/home');
   }, [tapped]);
   return (
     <Tabs

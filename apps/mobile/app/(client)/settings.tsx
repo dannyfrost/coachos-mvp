@@ -14,6 +14,7 @@ import Reanimated, { FadeIn } from 'react-native-reanimated';
 import { ChevronRight } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { createMobileSupabaseClient } from '@coaching/supabase/mobile';
+import { cancelDailyLogReminders } from '../../lib/useDailyLogReminder';
 import {
   Theme,
   useTheme,
@@ -252,6 +253,7 @@ export default function SettingsScreen() {
     } catch {
       router.replace('/login');
     } finally {
+      cancelDailyLogReminders();
       setLoggingOut(false);
     }
   };

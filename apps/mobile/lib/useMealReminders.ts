@@ -7,6 +7,20 @@ import { planReminders, REMINDER_PREFIX } from './mealReminders';
 const idFor = (slotId: string) => `${REMINDER_PREFIX}${slotId}`;
 let handlerSet = false;
 
+/** One foreground handler shared by every local reminder (and server pushes). */
+export function ensureNotificationHandler() {
+  if (handlerSet) return;
+  handlerSet = true;
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: false,
+      shouldSetBadge: false,
+    }),
+  });
+}
+
 /**
  * Keeps local reminders in sync with which slots are logged.
  * `slots` = the client's active plan slots (slots with no default time are skipped).
@@ -22,17 +36,7 @@ export function useMealReminders(slots: PlanSlot[], loggedKeys: string[] | null)
     let cancelled = false;
     (async () => {
       try {
-        if (!handlerSet) {
-          handlerSet = true;
-          Notifications.setNotificationHandler({
-            handleNotification: async () => ({
-              shouldShowBanner: true,
-              shouldShowList: true,
-              shouldPlaySound: false,
-              shouldSetBadge: false,
-            }),
-          });
-        }
+        ensureNotificationHandler();
         // Same permission pattern as home.tsx push registration (no token/registration here).
         const { status: existing } = await Notifications.getPermissionsAsync();
         let status = existing;

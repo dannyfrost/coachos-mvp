@@ -90,6 +90,8 @@ import {
   WEIGHT_PHOTO_MAX_ATTEMPTS,
 } from '../../lib/weightOcrState';
 import { weightSubmitError } from '../../lib/weightEvidence';
+import { isDailyLogSubmitted } from '../../lib/dailyLogReminders';
+import { cancelDailyLogReminders, useDailyLogReminder } from '../../lib/useDailyLogReminder';
 import CompletionRing from '../../components/CompletionRing';
 import WeightCaptureCamera from '../../components/WeightCaptureCamera';
 
@@ -208,6 +210,9 @@ export default function HomeScreen() {
   const [todayLog, setTodayLog] = useState<DailyLogRow | null>(null);
   const [yesterdayLog, setYesterdayLog] = useState<DailyLogRow | null>(null);
   const [streak, setStreak] = useState(0);
+  // Separate from todayLog, which a failed refetch nulls: that must not re-arm today's reminder.
+  const [submittedDay, setSubmittedDay] = useState<string | null | undefined>(undefined);
+  useDailyLogReminder(submittedDay);
   const [latestMessage, setLatestMessage] = useState<MessagePreview | null>(null);
 
   const [steps, setSteps] = useState('');
@@ -337,10 +342,12 @@ export default function HomeScreen() {
     setFetchError(false);
 
     const supabase = createMobileSupabaseClient();
-    const { data: { session: sess } } = await supabase.auth.getSession();
+    const { data: { session: sess }, error: sessError } = await supabase.auth.getSession();
 
     if (!sess?.user?.id) {
       console.log('[stepsDbg] loadData:no-session -> /login', { silent: !!opts?.silent });
+      // An error (offline refresh) is not a logout, so keep the reminders then.
+      if (!sessError) cancelDailyLogReminders();
       router.replace('/login');
       return;
     }
@@ -468,6 +475,7 @@ export default function HomeScreen() {
       const yesterdayRow = allLogs.find((l) => l.log_date === yesterdayISO) ?? null;
 
       setTodayLog(todayRow);
+      if (!logsResult.error) setSubmittedDay(isDailyLogSubmitted(todayRow) ? todayISO : null);
       setYesterdayLog(yesterdayRow);
 
       const computedStreak = computeStreak(
@@ -1365,6 +1373,7 @@ export default function HomeScreen() {
       const { error: rpcError } = await supabase.rpc('update_today_log', args);
       if (!rpcError) {
         dailyLogSuccess = true;
+        if (args.p_weight !== undefined || args.p_questions) setSubmittedDay(todayISO);
         // Submitted values become the new server-agreed baseline — clear
         // dirty flags so the next silent loadData() can sync these fields
         // again (e.g. if edited from another device).

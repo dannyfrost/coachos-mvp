@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, View, StyleSheet } from 'react-native';
 import { createMobileSupabaseClient } from '@coaching/supabase/mobile';
 import { Theme, useTheme } from '../lib/design-system';
+import { cancelDailyLogReminders } from '../lib/useDailyLogReminder';
 
 export default function Index() {
   const T = useTheme();
@@ -13,7 +14,8 @@ export default function Index() {
   useEffect(() => {
     createMobileSupabaseClient()
       .auth.getSession()
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (!data.session && !error) cancelDailyLogReminders();
         setHasSession(!!data.session);
         setLoading(false);
       });
