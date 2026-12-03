@@ -6,9 +6,6 @@ import { planReminders } from './mealReminders';
 
 const idFor = (slotId: string) => `meal-reminder:${slotId}`;
 let handlerSet = false;
-// slotIds currently scheduled this run; the fixed identifier also makes a
-// re-schedule after app restart replace (not duplicate) the OS-side one.
-const scheduled = new Set<string>();
 
 /**
  * Keeps local reminders in sync with which slots are logged.
@@ -16,6 +13,8 @@ const scheduled = new Set<string>();
  */
 export function useMealReminders(loggedKeys: string[] | null) {
   const sig = loggedKeys ? [...loggedKeys].sort().join(',') : null;
+  // Local date as an effect dep: a new day re-runs the sync even if sig is unchanged.
+  const day = new Date().toDateString();
   useEffect(() => {
     if (sig === null || (Platform.OS !== 'ios' && Platform.OS !== 'android')) return;
     let cancelled = false;
@@ -41,22 +40,20 @@ export function useMealReminders(loggedKeys: string[] | null) {
         const logged = new Set(sig ? sig.split(',') : []);
         const want = planReminders(DEFAULT_PLAN_SLOTS, logged, new Date());
         const wantIds = new Set(want.map((w) => w.slotId));
-        // Cancel anything scheduled that is now logged (or past).
+        // Cancel logged/past slots. Scheduling uses a fixed identifier, so re-running replaces (never stacks).
         for (const slot of DEFAULT_PLAN_SLOTS) {
-          if (!wantIds.has(slot.key) && (scheduled.has(slot.key) || logged.has(slot.key))) {
+          if (!wantIds.has(slot.key)) {
             await Notifications.cancelScheduledNotificationAsync(idFor(slot.key));
-            scheduled.delete(slot.key);
           }
         }
         for (const w of want) {
-          if (cancelled || scheduled.has(w.slotId)) continue;
+          if (cancelled) continue;
           const label = DEFAULT_PLAN_SLOTS.find((s) => s.key === w.slotId)?.label ?? '';
           await Notifications.scheduleNotificationAsync({
             identifier: idFor(w.slotId),
-            content: { title: 'Repas à logger', body: `Pense à logger: ${label}` },
+            content: { title: 'Repas à logger', body: `Pense à logger : ${label}` },
             trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: w.fireAt },
           });
-          scheduled.add(w.slotId);
         }
       } catch {
         // Reminders are best-effort.
@@ -65,5 +62,6 @@ export function useMealReminders(loggedKeys: string[] | null) {
     return () => {
       cancelled = true;
     };
-  }, [sig]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sig, day]);
 }
