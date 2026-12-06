@@ -23,7 +23,7 @@ import MenuLines from '../../components/MenuLines';
 import { DayMenu, parseDayMenus, slotsInMenuOrder } from '../../lib/dayMenus';
 import { useDayMenu } from '../../lib/useDayMenu';
 import { useDayFileUrl } from '../../lib/useDayFileUrl';
-import { Check, Image as ImageIcon, Pencil } from 'lucide-react-native';
+import { AlarmClock, Apple, Camera, Check, ChevronDown, ChevronUp, Coffee, LucideIcon, Pencil, Utensils, UtensilsCrossed } from 'lucide-react-native';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import { createMobileSupabaseClient } from '@coaching/supabase/mobile';
@@ -35,15 +35,17 @@ import {
   Btn,
   FieldLabel,
   SectionLabel,
+  Avatar,
+  initialsOf,
   inputStyleFor,
   TAB_BAR_CLEARANCE,
 } from '../../lib/design-system';
 import { SkeletonGroup, Pulse } from '../../components/Skeleton';
 import FadeInImage from '../../components/FadeInImage';
 import { notify } from '../../lib/haptics';
-import CompletionRing from '../../components/CompletionRing';
 import { DEFAULT_PLAN_SLOTS, PlanSlot, completionCount, parsePlanSlots, rowSlot, slotKey } from '../../lib/mealSlots';
 import { useMealReminders } from '../../lib/useMealReminders';
+import { planReminders, DEFAULT_REMINDER_TIMES } from '../../lib/mealReminders';
 import {
   MealType,
   PlanMealBudget,
@@ -54,6 +56,9 @@ import {
 } from '../../lib/mealBudget';
 
 const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
+
+const MEAL_ICON: Record<MealType, LucideIcon> = { breakfast: Coffee, lunch: Utensils, dinner: UtensilsCrossed, snack: Apple };
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 type MealCardState = {
   description: string;
@@ -101,6 +106,10 @@ export default function MealsScreen() {
   const [fetchError, setFetchError] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
   const [coachId, setCoachId] = useState<string | null>(null);
+  const [clientName, setClientName] = useState('');
+  const [coachName, setCoachName] = useState('');
+  // Which cards show their note/photo options.
+  const [openCards, setOpenCards] = useState<Record<string, boolean>>({});
   const [planMealBudget, setPlanMealBudget] = useState<PlanMealBudget | null>(null);
   const [slots, setSlots] = useState<PlanSlot[]>(DEFAULT_PLAN_SLOTS);
   const [session, setSession] = useState<{ access_token: string } | null>(null);
@@ -153,7 +162,7 @@ export default function MealsScreen() {
     setSession({ access_token: sess.access_token });
 
     try {
-      const [mealsResult, clientResult, mealPlanResult] = await Promise.all([
+      const [mealsResult, clientResult, mealPlanResult, meResult] = await Promise.all([
         supabase
           .from('meal_entries')
           .select('id, meal_type, slot, description, photo_key')
@@ -173,7 +182,11 @@ export default function MealsScreen() {
           .order('assigned_at', { ascending: false })
           .limit(1)
           .maybeSingle(),
+        supabase.from('platform_users').select('full_name').eq('id', uid).single(),
       ]);
+
+      // Names only decorate the header; a failed lookup is not a load error.
+      if (meResult.data?.full_name) setClientName(meResult.data.full_name);
 
       if (mealsResult.error || clientResult.error) {
         setFetchError(true);
@@ -181,6 +194,10 @@ export default function MealsScreen() {
 
       if (clientResult.data) {
         setCoachId(clientResult.data.coach_id);
+        if (clientResult.data.coach_id) {
+          const { data: coach } = await supabase.from('platform_users').select('full_name').eq('id', clientResult.data.coach_id).single();
+          if (coach?.full_name) setCoachName(coach.full_name);
+        }
       }
 
       const mealPlan = mealPlanResult.data?.plans as { content: unknown } | null | undefined;
@@ -486,6 +503,21 @@ export default function MealsScreen() {
   const shownUrl = dayFile ? dayFileUrl : planFile ? planUrl : null;
   const isImagePlan = !!(dayFile ? dayFile.content_type : planFile?.contentType)?.startsWith('image/');
 
+  const mealTotal = slots.filter((x) => x.meal_type !== 'snack').length;
+  const menuDetail = [
+    coachName && `Prescribed by ${coachName}`,
+    [mealTotal && plural(mealTotal, 'meal'), slots.length - mealTotal && plural(slots.length - mealTotal, 'snack')].filter(Boolean).join(' + '),
+  ].filter(Boolean).join(' · ');
+  const dateLine = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
+  const upcoming = new Set(
+    planReminders(slots, new Set(slots.filter((x) => !!cards[x.key]?.existingPhotoKey).map((x) => x.key)), new Date()).map((r) => r.slotId)
+  );
+  const openPlan = () => {
+    if (!shownUrl) return;
+    if (isImagePlan) setPlanFull(true);
+    else Linking.openURL(shownUrl).catch(() => setPlanError('Could not open plan file. Try again.'));
+  };
+
   return (
     <View style={{ flex: 1, backgroundColor: T.screenBg }}>
       <LinearGradient
@@ -505,7 +537,13 @@ export default function MealsScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={T.primary} />
         }
       >
-        <Text style={styles.heading}>Today's Meals</Text>
+        <View style={styles.header}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.heading} accessibilityRole="header">Meals</Text>
+            <Text style={styles.dateLine}>{menu.today ? `${dateLine} · menu of the day` : dateLine}</Text>
+          </View>
+          {!!clientName && <Avatar initials={initialsOf(clientName)} size={40} style={styles.avatar} />}
+        </View>
 
         {fetchError && (
           <View style={styles.errorBanner}>
@@ -532,177 +570,229 @@ export default function MealsScreen() {
             </Card>
             */}
 
-            <Card style={styles.limitCard}>
-              <View style={styles.trackerRow}>
-                <CompletionRing done={loggedCount} total={slotTotal} size={72} />
-                <View style={{ flex: 1 }}>
-                  <SectionLabel>TODAY'S MEALS</SectionLabel>
-                  <Text style={styles.mealHeroNumber}>
-                    {loggedCount} of {slotTotal} logged
-                  </Text>
-                </View>
-              </View>
-            </Card>
+            {menu.today && (
+              <DayMenuBar
+                menus={dayMenus}
+                today={menu.today}
+                mode={menu.mode}
+                detail={menuDetail}
+                kcalTarget={planMealBudget?.cap}
+                onShuffle={menu.shuffle}
+                onChoose={menu.choose}
+                onAuto={menu.auto}
+              />
+            )}
 
-            {planError && <Text style={styles.errorText}>{planError}</Text>}
-            {shownUrl && (
-              <Card style={styles.limitCard}>
-                <SectionLabel>YOUR MEAL PLAN</SectionLabel>
-                {isImagePlan ? (
+            {planError && <Text style={[styles.errorText, styles.planError]}>{planError}</Text>}
+            {(menu.today || shownUrl) && (
+              <View style={styles.sectionRow}>
+                <SectionLabel style={styles.sectionTitle}>{menu.today ? 'Prescribed' : 'Your meal plan'}</SectionLabel>
+                {shownUrl && (
                   <TouchableOpacity
-                    onPress={() => setPlanFull(true)}
-                    accessibilityRole="button"
-                    accessibilityLabel="View meal plan full screen"
+                    onPress={openPlan}
+                    hitSlop={12}
+                    accessibilityRole={isImagePlan ? 'button' : 'link'}
+                    accessibilityLabel={isImagePlan ? 'View meal plan full screen' : 'Open meal plan PDF'}
                   >
-                    <FadeInImage uri={shownUrl} style={styles.planImage} />
+                    <Text style={styles.planLink}>{isImagePlan ? 'View plan →' : 'View plan PDF →'}</Text>
                   </TouchableOpacity>
-                ) : (
-                  <Btn variant="primary" small onPress={() => Linking.openURL(shownUrl).catch(() => setPlanError('Could not open plan file. Try again.'))}>
-                    Open PDF
-                  </Btn>
                 )}
-              </Card>
+              </View>
             )}
             <Modal visible={planFull} transparent animationType="fade" onRequestClose={() => setPlanFull(false)}>
-              <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setPlanFull(false)}>
-                {shownUrl && <Image source={{ uri: shownUrl }} style={styles.overlayImage} resizeMode="contain" />}
+              <TouchableOpacity style={styles.overlay} activeOpacity={1} onPress={() => setPlanFull(false)} accessibilityLabel="Close meal plan">
+                {shownUrl && <FadeInImage uri={shownUrl} style={styles.overlayImage} />}
               </TouchableOpacity>
             </Modal>
 
-            {menu.today && <DayMenuBar menus={dayMenus} today={menu.today} mode={menu.mode} onShuffle={menu.shuffle} onChoose={menu.choose} onAuto={menu.auto} />}
-
-            {(menu.today ? slotsInMenuOrder(slots) : slots).map(({ key: type, label }) => {
+            {(menu.today ? slotsInMenuOrder(slots) : slots).map(({ key: type, label, meal_type }) => {
             const card = cards[type] ?? emptyCard();
             const hasSavedDescription = card.description.trim().length > 0;
             const isFocused = focusedField === type;
             const showMutedTint = hasSavedDescription && !isFocused;
             const hasPhoto = !!card.photoUri || !!card.existingPhotoKey;
+            const logged = !!card.existingPhotoKey;
+            // Unsaved text, errors and an unsent photo must stay visible (retry lives in here).
+            const expanded = !!openCards[type] || card.dirty || card.error !== null || (!!card.photoUri && !card.saving);
+            const MealIcon = MEAL_ICON[meal_type];
+            const Chevron = expanded ? ChevronUp : ChevronDown;
 
             return (
               <Card key={type} style={styles.mealCard}>
-                <View style={styles.mealTitleRow}>
-                  <Text style={styles.mealTitle}>{label}</Text>
-                  {/* parked: calorie tracker — future home-ring swipe widget
-                  <Text style={styles.mealKcalBudget}>{effectiveMealKcalMap[type]} kcal</Text> */}
-                </View>
-
-                {menu.today && <MenuLines lines={menu.today.slots[type]} />}
-
-                <FieldLabel>{menu.today ? 'Note (optional)' : 'Description'}</FieldLabel>
-                <TextInput
-                  style={[
-                    styles.input,
-                    styles.multiline,
-                    showMutedTint && styles.inputSaved,
-                  ]}
-                  value={card.description}
-                  onChangeText={(v) => {
-                    setCards((prev) => ({
-                      ...prev,
-                      [type]: {
-                        ...prev[type],
-                        description: v,
-                        dirty: true,
-                        success: false,
-                        error: null,
-                      },
-                    }));
-                  }}
-                  onFocus={() => setFocusedField(type)}
-                  onBlur={() => setFocusedField((f) => (f === type ? null : f))}
-                  placeholder={`What did you have for ${label.toLowerCase()}?`}
-                  placeholderTextColor={T.muted}
-                  multiline
-                  numberOfLines={3}
-                  maxLength={1000}
-                  textAlignVertical="top"
-                />
-
-                <View style={{ marginTop: 8 }}>
-                  <FieldLabel>Meal Photo</FieldLabel>
-                  {hasPhoto ? (
-                    <View style={styles.photoRow}>
-                      {card.photoUri ? (
-                        <Image
-                          source={{ uri: card.photoUri }}
-                          style={styles.thumbnail}
-                        />
-                      ) : (
-                        <View style={styles.photoChip}>
-                          <ImageIcon size={16} color={T.onSurfaceVar} />
-                          <Text style={styles.photoChipText}>Photo added</Text>
-                        </View>
-                      )}
-                      <TouchableOpacity
-                        style={styles.editPhotoButton}
-                        onPress={() => handlePickPhoto(type)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Edit ${label.toLowerCase()} photo`}
-                      >
-                        <Pencil size={15} color={T.primary} />
-                        <Text style={styles.editPhotoButtonText}>Edit</Text>
-                      </TouchableOpacity>
+                <View style={styles.mealRow}>
+                  {card.photoUri ? (
+                    <Image source={{ uri: card.photoUri }} style={styles.thumb} />
+                  ) : logged ? (
+                    <View accessible accessibilityLabel={`${label} photo logged`}>
+                      <LinearGradient colors={['#3a4e42', '#2a3b4a']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.thumb}>
+                        <MealIcon size={22} color={T.white} />
+                      </LinearGradient>
+                      <View style={styles.thumbBadge}>
+                        <Check size={12} color={T.screenBg} strokeWidth={3} />
+                      </View>
                     </View>
                   ) : (
-                    <View style={{ gap: 8 }}>
-                      <Btn variant="primary" onPress={() => snapMeal(type)} disabled={card.saving} accessibilityLabel={`Take ${label} photo and save`}>
-                        {`Snap ${label.toLowerCase()}`}
-                      </Btn>
-                      <TouchableOpacity style={styles.photoButton} onPress={() => handlePickPhoto(type)} accessibilityRole="button">
-                        <Text style={styles.photoButtonText}>More options</Text>
-                      </TouchableOpacity>
+                    <View style={styles.thumb}>
+                      <MealIcon size={22} color={T.onSurfaceVar} />
                     </View>
                   )}
+
+                  <View style={{ flex: 1 }}>
+                    <TouchableOpacity
+                      onPress={() => setOpenCards((prev) => ({ ...prev, [type]: !prev[type] }))}
+                      accessibilityRole="button"
+                      accessibilityState={{ expanded }}
+                      accessibilityHint="Shows note and photo options"
+                    >
+                      <View style={styles.mealTitleRow}>
+                        <Text style={styles.mealTitle}>{label}</Text>
+                        <View style={styles.titleRight}>
+                          {planMealBudget && <Text style={styles.mealKcalBudget}>{planMealBudget[meal_type]} kcal</Text>}
+                          <Chevron size={18} color={T.muted} />
+                        </View>
+                      </View>
+                      {menu.today && <MenuLines lines={menu.today.slots[type]} />}
+                      {!expanded && !!card.savedDescription && (
+                        <Text style={styles.noteLine} numberOfLines={2}>Note: {card.savedDescription}</Text>
+                      )}
+                    </TouchableOpacity>
+
+                    <View style={styles.statusRow}>
+                      {card.saving ? (
+                        <Pulse active>
+                          <View style={styles.inline}>
+                            <ActivityIndicator color={T.primary} size="small" />
+                            <Text style={styles.noteLine}>Saving…</Text>
+                          </View>
+                        </Pulse>
+                      ) : logged ? (
+                        <View style={styles.inline}>
+                          <Check size={13} color={T.success} strokeWidth={2.5} />
+                          <Text style={styles.loggedText}>Logged · photo submitted</Text>
+                        </View>
+                      ) : !hasPhoto ? (
+                        <>
+                          <Btn variant="primary" small onPress={() => snapMeal(type)} accessibilityLabel={`Take ${label} photo and save`}>
+                            <View style={styles.inline}>
+                              <Camera size={14} color={T.onPrimary} />
+                              <Text style={styles.snapText}>Submit photo</Text>
+                            </View>
+                          </Btn>
+                          {upcoming.has(type) && (
+                            <View style={styles.inline}>
+                              <AlarmClock size={13} color={T.amber} />
+                              <Text style={styles.reminderText}>reminder {DEFAULT_REMINDER_TIMES[type]}</Text>
+                            </View>
+                          )}
+                        </>
+                      ) : (
+                        <Text style={styles.reminderText}>Photo not saved yet</Text>
+                      )}
+
+                      <Animated.View
+                        style={[
+                          styles.successRow,
+                          {
+                            opacity: animFor(type),
+                            transform: [
+                              {
+                                scale: T.reduceMotion
+                                  ? 1
+                                  : animFor(type).interpolate({
+                                      inputRange: [0, 1],
+                                      outputRange: [0.9, 1],
+                                    }),
+                              },
+                            ],
+                          },
+                        ]}
+                      >
+                        <Check size={16} color={T.success} strokeWidth={2.5} />
+                        <Text style={styles.successText}>Saved</Text>
+                      </Animated.View>
+                    </View>
+                  </View>
                 </View>
 
                 {card.error !== null && (
                   <Text style={styles.errorText}>{card.error}</Text>
                 )}
 
-                <View style={styles.cardActionRow}>
-                  <Pulse active={card.saving}>
-                    <Btn
-                      variant="primary"
-                      small
-                      onPress={() => handleSaveMeal(type)}
-                      disabled={card.saving}
-                      busy={card.saving}
-                      accessibilityLabel={`Save ${label}`}
-                      style={styles.saveButton}
-                    >
-                      {card.saving ? (
-                        <ActivityIndicator color={T.onPrimary} size="small" />
-                      ) : (
-                        `Save ${label}`
-                      )}
-                    </Btn>
-                  </Pulse>
-
-                  <Animated.View
-                    style={[
-                      styles.successRow,
-                      {
-                        opacity: animFor(type),
-                        transform: [
-                          {
-                            scale: T.reduceMotion
-                              ? 1
-                              : animFor(type).interpolate({
-                                  inputRange: [0, 1],
-                                  outputRange: [0.9, 1],
-                                }),
+                {expanded && (
+                  <View style={styles.details}>
+                    <FieldLabel>{menu.today ? 'Note (optional)' : 'Description'}</FieldLabel>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        styles.multiline,
+                        showMutedTint && styles.inputSaved,
+                      ]}
+                      value={card.description}
+                      onChangeText={(v) => {
+                        setOpenCards((prev) => ({ ...prev, [type]: true }));
+                        setCards((prev) => ({
+                          ...prev,
+                          [type]: {
+                            ...prev[type],
+                            description: v,
+                            dirty: true,
+                            success: false,
+                            error: null,
                           },
-                        ],
-                      },
-                    ]}
-                  >
-                    <Check size={16} color={T.success} strokeWidth={2.5} />
-                    <Text style={styles.successText}>Saved</Text>
-                  </Animated.View>
-                </View>
+                        }));
+                      }}
+                      onFocus={() => setFocusedField(type)}
+                      onBlur={() => setFocusedField((f) => (f === type ? null : f))}
+                      placeholder={`What did you have for ${label.toLowerCase()}?`}
+                      placeholderTextColor={T.muted}
+                      multiline
+                      numberOfLines={3}
+                      maxLength={1000}
+                      textAlignVertical="top"
+                    />
+
+                    <View style={styles.cardActionRow}>
+                      <TouchableOpacity
+                        style={styles.editPhotoButton}
+                        onPress={() => handlePickPhoto(type)}
+                        accessibilityRole="button"
+                        accessibilityLabel={hasPhoto ? `Edit ${label.toLowerCase()} photo` : `More ${label.toLowerCase()} photo options`}
+                      >
+                        {hasPhoto && <Pencil size={15} color={T.primary} />}
+                        <Text style={styles.editPhotoButtonText}>{hasPhoto ? 'Edit photo' : 'More options'}</Text>
+                      </TouchableOpacity>
+                      <Pulse active={card.saving}>
+                        <Btn
+                          variant="primary"
+                          small
+                          onPress={() => handleSaveMeal(type)}
+                          disabled={card.saving}
+                          busy={card.saving}
+                          accessibilityLabel={`Save ${label}`}
+                        >
+                          {card.saving ? (
+                            <ActivityIndicator color={T.onPrimary} size="small" />
+                          ) : (
+                            `Save ${label}`
+                          )}
+                        </Btn>
+                      </Pulse>
+                    </View>
+                  </View>
+                )}
               </Card>
               );
             })}
+
+            <Card>
+              <View style={styles.summaryRow}>
+                <Text style={styles.summaryText}>Logged {loggedCount} of {slotTotal} meals</Text>
+                <Text style={styles.summaryStrong}>{loggedCount === slotTotal ? 'All logged' : `${slotTotal - loggedCount} to log`}</Text>
+              </View>
+              <View style={styles.mealHeroBarTrack} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: slotTotal, now: loggedCount }}>
+                <View style={[styles.mealHeroBarFill, { width: `${slotTotal ? (loggedCount / slotTotal) * 100 : 0}%` }]} />
+              </View>
+            </Card>
           </>
         )}
       </ScrollView>
@@ -716,7 +806,7 @@ const makeStyles = (T: Theme) =>
   StyleSheet.create({
   container: {
     flexGrow: 1,
-    padding: 24,
+    padding: 18,
     paddingTop: 56,
     // Bottom padding clears the floating capsule tab bar (~64px tall,
     // floated `insets.bottom + 16` above the screen edge — see
@@ -730,8 +820,28 @@ const makeStyles = (T: Theme) =>
     fontFamily: fontFamily.headingExtraBold,
     fontWeight: '800',
     color: T.onSurface,
-    marginBottom: 20,
   },
+  header: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, marginBottom: 14 },
+  dateLine: { fontSize: 13, fontFamily: fontFamily.bodyRegular, color: T.muted, marginTop: 3 },
+  avatar: { borderRadius: 14 },
+  sectionRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, paddingHorizontal: 2 },
+  sectionTitle: { fontSize: 13, marginBottom: 0 },
+  planLink: { fontSize: 12, fontFamily: fontFamily.bodySemiBold, fontWeight: '600', color: T.primary },
+  planError: { marginTop: 0, marginBottom: 12 },
+  mealRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  thumb: { width: 52, height: 52, borderRadius: 14, backgroundColor: T.surfaceHigh, alignItems: 'center', justifyContent: 'center' },
+  thumbBadge: { position: 'absolute', right: -1, bottom: -1, width: 19, height: 19, borderTopLeftRadius: 7, borderBottomRightRadius: 12, backgroundColor: T.success, alignItems: 'center', justifyContent: 'center' },
+  titleRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  noteLine: { fontSize: 12, fontFamily: fontFamily.bodyRegular, color: T.muted, marginTop: 2 },
+  statusRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 9 },
+  inline: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  loggedText: { fontSize: 12, fontFamily: fontFamily.bodySemiBold, fontWeight: '600', color: T.success },
+  snapText: { fontSize: 13, fontFamily: fontFamily.bodyBold, fontWeight: '700', color: T.onPrimary },
+  reminderText: { fontSize: 12, fontFamily: fontFamily.bodySemiBold, fontWeight: '600', color: T.amber },
+  details: { marginTop: 14 },
+  summaryRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, marginBottom: 10 },
+  summaryText: { fontSize: 13, fontFamily: fontFamily.bodyRegular, color: T.muted },
+  summaryStrong: { fontSize: 13, fontFamily: fontFamily.bodyBold, fontWeight: '700', color: T.onSurface },
   loadingIndicator: {
     marginTop: 40,
   },
@@ -780,17 +890,6 @@ const makeStyles = (T: Theme) =>
     borderRadius: 3,
     backgroundColor: T.primary,
   },
-  trackerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-  },
-  planImage: {
-    width: '100%',
-    height: 220,
-    marginTop: 8,
-    borderRadius: 8,
-  },
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.92)',
@@ -801,15 +900,17 @@ const makeStyles = (T: Theme) =>
     height: '90%',
   },
   mealCard: {
-    marginBottom: 18,
+    marginBottom: 14,
+    padding: 14,
   },
   mealTitleRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: 12,
+    gap: 8,
   },
   mealTitle: {
+    flexShrink: 1,
     fontSize: 16,
     fontFamily: fontFamily.headingBold,
     fontWeight: '700',
@@ -834,33 +935,6 @@ const makeStyles = (T: Theme) =>
     color: T.onSurfaceVar,
     borderBottomColor: T.border,
   },
-  photoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginTop: 4,
-  },
-  thumbnail: {
-    width: 72,
-    height: 72,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: T.border,
-  },
-  photoChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 8,
-    backgroundColor: T.surfaceLow,
-  },
-  photoChipText: {
-    fontSize: 13,
-    fontFamily: fontFamily.bodyMedium,
-    color: T.onSurfaceVar,
-  },
   editPhotoButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -877,20 +951,6 @@ const makeStyles = (T: Theme) =>
     fontFamily: fontFamily.bodyMedium,
     color: T.primary,
   },
-  photoButton: {
-    borderWidth: 1,
-    borderColor: T.border,
-    borderRadius: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
-    alignItems: 'center',
-    backgroundColor: T.surfaceLow,
-  },
-  photoButtonText: {
-    fontSize: 14,
-    fontFamily: fontFamily.bodyMedium,
-    color: T.onSurfaceVar,
-  },
   errorText: {
     color: T.red,
     fontFamily: fontFamily.bodyMedium,
@@ -902,10 +962,7 @@ const makeStyles = (T: Theme) =>
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginTop: 14,
-  },
-  saveButton: {
-    alignSelf: 'flex-start',
+    marginTop: 4,
   },
   successRow: {
     flexDirection: 'row',
