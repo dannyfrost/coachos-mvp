@@ -1,26 +1,28 @@
+// Values are CSS variables (globals.css) so day/night needs no re-render.
+// Never concatenate alpha hex onto these; use color-mix().
 export const T = {
-  primary: '#00488d',
-  primaryMid: '#005fb8',
-  primaryLight: '#e8f1fb',
-  surface: '#f7f9fb',
-  surfaceLow: '#f2f4f6',
-  surfaceHigh: '#eceef1',
-  white: '#ffffff',
-  onSurface: '#191c1e',
-  onSurfaceVar: '#424752',
-  muted: '#9ca3af',
-  border: 'rgba(25,28,30,0.07)',
-  success: '#065f46',
-  successBg: '#d1fae5',
-  successMid: '#10b981',
-  amber: '#92400e',
-  amberBg: '#fef3c7',
-  amberMid: '#f59e0b',
-  red: '#991b1b',
-  redBg: '#fde8e8',
-  redMid: '#ef4444',
-  blue: '#1e40af',
-  blueBg: '#dbeafe',
+  primary: 'var(--line)',
+  primaryMid: 'var(--line)',
+  primaryLight: 'var(--hi)',
+  surface: 'var(--bg)',
+  surfaceLow: 'var(--hi)',
+  surfaceHigh: 'var(--rule)',
+  white: 'var(--bg)',
+  onSurface: 'var(--ink)',
+  onSurfaceVar: 'var(--mute)',
+  muted: 'var(--mute)',
+  border: 'var(--rule)',
+  success: 'var(--ok)',
+  successBg: 'var(--hi)',
+  successMid: 'var(--ok)',
+  amber: 'var(--warn)',
+  amberBg: 'var(--hi)',
+  amberMid: 'var(--warn)',
+  red: 'var(--bad)',
+  redBg: 'var(--hi)',
+  redMid: 'var(--bad)',
+  blue: 'var(--line)',
+  blueBg: 'var(--hi)',
 } as const
 
 export const shadow = {
@@ -29,14 +31,8 @@ export const shadow = {
   sidebar: 'none',
 }
 
-export const font = {
-  // Neutral sans for dense coach UI (headings + body) — improves scanability.
-  // Fraunces is reserved for marketing / auth / empty-state display via
-  // `font.display`, keeping the editorial accent without slowing operators down.
-  heading: 'var(--font-public-sans), -apple-system, sans-serif',
-  body: 'var(--font-public-sans), -apple-system, sans-serif',
-  display: 'var(--font-fraunces), Georgia, serif',
-}
+const archivo = 'var(--font-archivo), system-ui, sans-serif'
+export const font = { heading: archivo, body: archivo, display: archivo }
 
 // Spacing scale (4px base). Prefer these over ad-hoc pixel values so rhythm
 // stays consistent across pages.
@@ -65,7 +61,7 @@ export function Card({
   style?: React.CSSProperties
 }) {
   return (
-    <div className="enter" style={{ background: T.white, borderRadius: 12, border: `1px solid ${T.border}`, padding: 20, ...style }}>
+    <div className="enter" style={{ background: T.white, borderRadius: 4, border: `1px solid ${T.border}`, padding: 20, ...style }}>
       {children}
     </div>
   )
@@ -75,15 +71,15 @@ const BADGE_MAP: Record<string, { bg: string; text: string; label: string }> = {
   green: { bg: T.successBg, text: T.success, label: 'On Track' },
   yellow: { bg: T.amberBg, text: T.amber, label: 'Needs Attention' },
   red: { bg: T.redBg, text: T.red, label: 'At Risk' },
-  paused: { bg: '#f3f4f6', text: T.muted, label: 'Paused' },
+  paused: { bg: T.surfaceLow, text: T.muted, label: 'Paused' },
   active: { bg: T.successBg, text: T.success, label: 'Active' },
   pending: { bg: T.blueBg, text: T.blue, label: 'Pending' },
   suspended: { bg: T.redBg, text: T.red, label: 'Suspended' },
   banned: { bg: T.redBg, text: T.red, label: 'Banned' },
-  deactivated: { bg: '#f3f4f6', text: T.muted, label: 'Deactivated' },
+  deactivated: { bg: T.surfaceLow, text: T.muted, label: 'Deactivated' },
   expired: { bg: T.redBg, text: T.red, label: 'Expired' },
   overdue: { bg: T.amberBg, text: T.amber, label: 'Overdue' },
-  meal: { bg: '#f0fdf4', text: '#166534', label: 'Meal' },
+  meal: { bg: T.successBg, text: T.success, label: 'Meal' },
   workout: { bg: T.blueBg, text: T.blue, label: 'Workout' },
   message_sent: { bg: T.amberBg, text: T.amber, label: 'Message Sent' },
   escalated_to_coach: { bg: T.redBg, text: T.red, label: 'Escalated' },
@@ -91,7 +87,7 @@ const BADGE_MAP: Record<string, { bg: string; text: string; label: string }> = {
 }
 
 export function Badge({ status, small, labelOverride }: { status: string; small?: boolean; labelOverride?: string }) {
-  const s = BADGE_MAP[status] || { bg: '#f3f4f6', text: T.muted, label: status }
+  const s = BADGE_MAP[status] || { bg: T.surfaceLow, text: T.muted, label: status }
   return (
     <span
       style={{
@@ -122,7 +118,7 @@ export function StatusWord({
   labelOverride?: string
   style?: React.CSSProperties
 }) {
-  const s = BADGE_MAP[status] || { bg: '#f3f4f6', text: T.muted, label: status }
+  const s = BADGE_MAP[status] || { bg: T.surfaceLow, text: T.muted, label: status }
   return (
     <span
       style={{
@@ -153,7 +149,7 @@ export function FlashDot({ status }: { status: string }) {
         width: 10,
         height: 10,
         borderRadius: '50%',
-        background: colors[status] || '#e5e7eb',
+        background: colors[status] || T.surfaceHigh,
         flexShrink: 0,
       }}
     />
@@ -187,13 +183,13 @@ export function Btn({
   const variants: Record<BtnVariant, React.CSSProperties> = {
     primary: {
       background: T.primary,
-      color: '#fff',
-      border: 'none',
+      color: T.white,
+      border: `1px solid ${T.primary}`,
     },
-    secondary: { background: T.surfaceHigh, color: T.primary, border: 'none' },
+    secondary: { background: 'transparent', color: T.onSurface, border: `1px solid ${T.border}` },
     ghost: { background: 'transparent', color: T.primary, border: 'none' },
-    danger: { background: T.redBg, color: T.red, border: 'none' },
-    success: { background: T.successBg, color: T.success, border: 'none' },
+    danger: { background: 'transparent', color: T.red, border: `1px solid ${T.border}` },
+    success: { background: 'transparent', color: T.success, border: `1px solid ${T.border}` },
   }
   return (
     <button
@@ -204,7 +200,7 @@ export function Btn({
       aria-busy={pending || undefined}
       style={{
         padding: small ? '5px 12px' : '8px 16px',
-        borderRadius: 8,
+        borderRadius: 4,
         cursor: disabled && !pending ? 'not-allowed' : 'pointer',
         fontFamily: font.body,
         fontWeight: 600,
@@ -256,15 +252,13 @@ export function FieldLabel({ children }: { children: React.ReactNode }) {
 
 export const inputStyle: React.CSSProperties = {
   width: '100%',
-  padding: '10px 14px',
-  background: T.surfaceLow,
-  border: 'none',
-  borderBottom: `2px solid ${T.primary}`,
-  borderRadius: '8px 8px 0 0',
+  padding: '8px 10px',
+  background: T.white,
+  border: `1px solid ${T.border}`,
+  borderRadius: 4,
   fontFamily: font.body,
   fontSize: 14,
   color: T.onSurface,
-  outline: 'none',
   boxSizing: 'border-box',
 }
 
@@ -274,12 +268,12 @@ export function Avatar({ initials, size = 36 }: { initials: string; size?: numbe
       style={{
         width: size,
         height: size,
-        borderRadius: 8,
+        borderRadius: 4,
         background: T.primary,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        color: '#fff',
+        color: T.white,
         fontFamily: font.heading,
         fontWeight: 700,
         fontSize: size * 0.36,

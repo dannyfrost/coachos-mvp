@@ -1,0 +1,11 @@
+/* Shared by /login and /signup. */
+.page { display: flex; justify-content: center; align-items: flex-start; min-height: 100dvh; padding: 56px 16px; }
+.form { width: 100%; max-width: 340px; }
+.brand { font-size: 15px; font-weight: 800; font-stretch: 125%; }
+.title { margin: 24px 0 16px; padding-bottom: 8px; font-size: 18px; font-weight: 800; border-bottom: 4px solid var(--line); }
+.error { margin: 0 0 12px; font-size: 13px; font-weight: 600; }
+.field { display: block; margin-bottom: 10px; font-size: 12px; font-weight: 600; color: var(--mute); }
+.field input { display: block; width: 100%; margin-top: 4px; padding: 7px 9px; border: 1px solid var(--rule); border-radius: 4px; background: var(--bg); color: var(--ink); font-size: 14px; }
+.submit { width: 100%; margin-top: 8px; padding-top: 8px; padding-bottom: 8px; font-size: 13px; }
+.alt { margin-top: 16px; font-size: 13px; color: var(--mute); }
+.alt a { display: inline-flex; align-items: center; color: var(--line); font-weight: 600; text-decoration: none; }

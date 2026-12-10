@@ -1,20 +1,18 @@
 import { Skeleton } from '../../../../lib/design-system'
+import styles from '../_components/messages.module.css'
 
 // Mirrors the conversation view: header line + alternating chat bubbles.
 export default function MessagesLoading() {
-  const bubbles = [
-    { align: 'flex-start', w: '60%' },
-    { align: 'flex-end', w: '45%' },
-    { align: 'flex-start', w: '70%' },
-    { align: 'flex-end', w: '52%' },
-  ] as const
+  const bubbles = ['60%', '45%', '70%', '52%']
   return (
-    <div className="page-pad" aria-busy="true">
-      <Skeleton w={180} h={20} style={{ marginBottom: 24 }} />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        {bubbles.map((b, i) => (
-          <div key={i} style={{ display: 'flex', justifyContent: b.align }}>
-            <Skeleton w={b.w} h={44} radius={12} />
+    <div className="chat" aria-busy="true">
+      <div className={`chat-head ${styles.chatHead}`}>
+        <Skeleton w={160} h={18} />
+      </div>
+      <div className={`chat-list ${styles.msgs}`}>
+        {bubbles.map((w, i) => (
+          <div key={i} className={`${styles.line} ${i % 2 ? styles.mineLine : ''}`}>
+            <Skeleton w={w} h={36} radius={6} />
           </div>
         ))}
       </div>

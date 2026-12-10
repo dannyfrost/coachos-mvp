@@ -1,6 +1,6 @@
 'use client'
 
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
 import {
   LayoutDashboard,
@@ -12,10 +12,9 @@ import {
   BarChart3,
   Settings,
   MoreHorizontal,
-  Menu,
   type LucideIcon,
 } from 'lucide-react'
-import { T, font, Avatar, initialsOf } from '../../../lib/design-system'
+import { T, font } from '../../../lib/design-system'
 import { createSupabaseBrowserClient } from '@coaching/supabase/browser'
 
 type NavItem = {
@@ -27,19 +26,19 @@ type NavItem = {
 }
 
 const NAV: NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', href: '/dashboard', Icon: LayoutDashboard },
+  { id: 'dashboard', label: 'Today', href: '/dashboard', Icon: LayoutDashboard },
   { id: 'clients', label: 'Clients', href: '/clients', Icon: Users },
   { id: 'plans', label: 'Plans', href: '/plans', Icon: FileText },
   { id: 'messages', label: 'Messages', href: '/messages', Icon: MessageSquare },
+  { id: 'reports', label: 'Reports', href: '/reports', Icon: BarChart3 },
   { id: 'alerts', label: 'Alerts', href: '/alerts', Icon: Bell },
   { id: 'team', label: 'Team', href: '/team', Icon: UsersRound },
-  { id: 'reports', label: 'Reports', href: '/reports', Icon: BarChart3 },
   { id: 'settings', label: 'Settings', href: '/settings', Icon: Settings },
 ]
 
 // <768px bottom bar: a tight subset of NAV, relabeled for a thumb-width tab bar.
 const BOTTOM_NAV: NavItem[] = [
-  { id: 'dashboard', label: 'Home', href: '/dashboard', Icon: LayoutDashboard },
+  { id: 'dashboard', label: 'Today', href: '/dashboard', Icon: LayoutDashboard },
   { id: 'clients', label: 'Clients', href: '/clients', Icon: Users },
   { id: 'messages', label: 'Inbox', href: '/messages', Icon: MessageSquare },
   { id: 'alerts', label: 'Alerts', href: '/alerts', Icon: Bell },
@@ -82,29 +81,46 @@ export function Shell({
   coachId,
   coachName,
   workspaceName,
-  activeClientCount,
   initialUnread,
   children,
 }: {
   coachId: string
   coachName: string
   workspaceName: string
-  activeClientCount: number
   initialUnread: number
   children: React.ReactNode
 }) {
   const pathname = usePathname()
   const router = useRouter()
-  const [navOpen, setNavOpen] = useState(false)
+  const [night, setNight] = useState(false)
   const [moreOpen, setMoreOpen] = useState(false)
   const [unread, setUnread] = useState(initialUnread)
   const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
-    setNavOpen(false)
     setMoreOpen(false)
   }, [pathname])
+
+  // Re-applied, not just read: a hydration mismatch makes React rebuild <html> without data-theme.
+  useEffect(() => {
+    let saved: string | null = null
+    try {
+      saved = localStorage.getItem('theme')
+    } catch {}
+    const isNight = saved ? saved === 'night' : window.matchMedia('(prefers-color-scheme: dark)').matches
+    if (isNight) document.documentElement.dataset.theme = 'night'
+    setNight(isNight)
+  }, [])
+
+  function toggleTheme() {
+    const next = !night
+    setNight(next)
+    document.documentElement.dataset.theme = next ? 'night' : 'day'
+    try {
+      localStorage.setItem('theme', next ? 'night' : 'day')
+    } catch {}
+  }
 
   // Live unread count: re-count from the server. Called on mount, on every
   // navigation (so opening a thread and marking it read updates the badge),
@@ -184,7 +200,7 @@ export function Shell({
                 ? 'Team'
                 : pathname.startsWith('/reports')
                   ? 'Reports'
-                  : 'Dashboard'
+                  : 'Today'
 
   async function handleSignOut() {
     const supabase = createSupabaseBrowserClient()
@@ -201,120 +217,22 @@ export function Shell({
   return (
     <div
       className={`shell-root${pathname.startsWith('/messages/') ? ' shell-chat' : ''}`}
-      style={{ display: 'flex', background: T.surface, fontFamily: font.body }}
+      style={{ display: 'flex', flexDirection: 'column', background: T.surface, fontFamily: font.body }}
     >
-      <div
-        className={`shell-overlay${navOpen ? ' is-open' : ''}`}
-        onClick={() => setNavOpen(false)}
-      />
-      <div
-        className={`shell-sidebar shell-glass-panel${navOpen ? ' is-open' : ''}`}
-        style={{
-          width: 220,
-          flexShrink: 0,
-          display: 'flex',
-          flexDirection: 'column',
-        }}
-      >
-        <div style={{ padding: '22px 18px 18px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 9, marginBottom: 16 }}>
-            <div
-              style={{
-                width: 26,
-                height: 26,
-                borderRadius: 8,
-                background: T.primary,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#fff',
-                fontFamily: font.display,
-                fontWeight: 600,
-                fontSize: 15,
-                flexShrink: 0,
-              }}
-            >
-              C
-            </div>
-            <span style={{ fontFamily: font.body, fontWeight: 600, fontSize: 14, letterSpacing: '-0.01em', color: T.onSurface }}>CoachOS</span>
-          </div>
-          <div style={{ fontFamily: font.display, fontWeight: 600, fontSize: 18, color: T.onSurface }}>
-            {workspaceName}
-          </div>
-          <div style={{ fontSize: 11, color: T.muted, marginTop: 2 }}>{activeClientCount} active clients</div>
-        </div>
-
-        <nav style={{ flex: 1, padding: '0 12px' }}>
-          {NAV.map((item) => {
-            const active = item.href !== '#' && pathname.startsWith(item.href)
-            return (
-              <Fragment key={item.id}>
-                {/* Group operational nav from workspace admin (Team/Reports/Settings). */}
-                {item.id === 'team' && <div style={{ height: 1, background: T.border, margin: '12px 12px' }} />}
-                <a
-                  href={item.soon ? undefined : item.href}
-                  onClick={item.soon ? (e) => e.preventDefault() : undefined}
-                  aria-current={active ? 'page' : undefined}
-                  className="shell-navitem tap"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 12,
-                    width: '100%',
-                    padding: '11px 14px',
-                    borderRadius: 10,
-                    border: 'none',
-                    cursor: item.soon ? 'default' : 'pointer',
-                    background: active ? T.primaryLight : 'transparent',
-                    marginBottom: 3,
-                    textDecoration: 'none',
-                    opacity: item.soon ? 0.5 : 1,
-                  }}
-                >
-                  <item.Icon size={ICON_SIZE} color={active ? T.primary : T.onSurfaceVar} strokeWidth={active ? 2.4 : 2} />
-                  <span
-                    style={{
-                      flex: 1,
-                      textAlign: 'left',
-                      fontFamily: font.body,
-                      fontSize: 13,
-                      fontWeight: active ? 600 : 500,
-                      color: active ? T.primary : T.onSurfaceVar,
-                    }}
-                  >
-                    {item.label}
-                  </span>
-                  {item.id === 'messages' && <UnreadBadge n={unread} />}
-                  {item.soon && (
-                    <span style={{ background: T.surfaceHigh, color: T.muted, fontFamily: font.body, fontSize: 9, fontWeight: 700, borderRadius: 8, padding: '1px 6px' }}>
-                      SOON
-                    </span>
-                  )}
-                </a>
-              </Fragment>
-            )
-          })}
-        </nav>
-
-        <div style={{ padding: '16px 20px', borderTop: `1px solid ${T.border}`, display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Avatar initials={initialsOf(coachName)} size={34} />
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <div style={{ fontSize: 13, fontWeight: 600, color: T.onSurface, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {coachName}
-            </div>
-            <button
-              onClick={handleSignOut}
-              className="tap"
-              style={{ background: 'none', border: 'none', padding: 0, cursor: 'pointer', fontSize: 11, color: T.muted, textDecoration: 'underline' }}
-            >
-              Sign out
-            </button>
-          </div>
-        </div>
-      </div>
+      <nav className="topnav" aria-label="Main">
+        <span className="topnav-brand" title={`${workspaceName} · ${coachName}`}>CoachOS</span>
+        {NAV.map((item) => (
+          <a key={item.id} href={item.href} aria-current={pathname.startsWith(item.href) ? 'page' : undefined}>
+            {item.label}
+            {item.id === 'messages' && <UnreadBadge n={unread} />}
+          </a>
+        ))}
+        <button type="button" onClick={toggleTheme}>{night ? 'Day' : 'Night'}</button>
+        <button type="button" onClick={handleSignOut}>Sign out</button>
+      </nav>
 
       <nav
-        className="shell-bottombar shell-glass-bar"
+        className="shell-bottombar shell-bar"
         style={{ alignItems: 'stretch' }}
       >
         {BOTTOM_NAV.map((item) => {
@@ -385,7 +303,7 @@ export function Shell({
       />
       {moreOpen && (
         <div
-          className="shell-sheet shell-glass-bar"
+          className="shell-sheet shell-bar"
           style={{
             position: 'fixed',
             left: 0,
@@ -428,39 +346,14 @@ export function Shell({
               </a>
             )
           })}
+          <button type="button" className="b" style={{ margin: 8 }} onClick={toggleTheme}>{night ? 'Day' : 'Night'}</button>
+          <button type="button" className="b" style={{ margin: 8 }} onClick={handleSignOut}>Sign out</button>
         </div>
       )}
 
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, minHeight: 0 }}>
-        <div
-          className="shell-topbar shell-glass-bar"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 14,
-            flexShrink: 0,
-          }}
-        >
-          <button
-            className="shell-hamburger"
-            onClick={() => setNavOpen((v) => !v)}
-            aria-label="Toggle navigation"
-            style={{
-              alignItems: 'center',
-              justifyContent: 'center',
-              width: 32,
-              height: 32,
-              padding: 0,
-              margin: '0 -6px 0 -8px',
-              border: 'none',
-              background: 'none',
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
-          >
-            <Menu size={20} color={T.onSurface} strokeWidth={2.2} />
-          </button>
-          <h1 style={{ margin: 0, fontFamily: font.heading, fontWeight: 700, fontSize: 18, color: T.onSurface }}>{title}</h1>
+        <div className="shell-topbar shell-bar" style={{ alignItems: 'center', flexShrink: 0 }}>
+          <h1 style={{ margin: 0, fontWeight: 800, fontSize: 18, color: T.onSurface }}>{title}</h1>
         </div>
         <div style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>{children}</div>
       </div>
@@ -479,7 +372,7 @@ export function Shell({
             zIndex: 60,
             maxWidth: 320,
             background: T.onSurface,
-            color: '#fff',
+            color: T.white,
             borderRadius: 10,
             padding: '12px 14px',
             boxShadow: '0 8px 24px rgba(0,0,0,0.18)',

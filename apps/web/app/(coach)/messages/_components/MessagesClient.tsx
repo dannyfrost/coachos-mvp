@@ -1,7 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { T, font, Card, Avatar, initialsOf } from '../../../../lib/design-system'
+import { usePathname } from 'next/navigation'
+import { listTime, preview } from '../_lib/format'
+import styles from './messages.module.css'
 
 export type ConversationRow = {
   participant_id: string
@@ -12,100 +14,61 @@ export type ConversationRow = {
   unread_count: number
 }
 
-function fmtTime(iso: string | null): string {
-  if (!iso) return ''
-  const d = new Date(iso)
-  const now = new Date()
-  const sameDay = d.toDateString() === now.toDateString()
-  if (sameDay) return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
-  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' })
-}
-
-export default function MessagesClient({ conversations }: { conversations: ConversationRow[] }) {
+export default function MessagesClient({
+  conversations,
+  loadError = false,
+  activeId,
+  children,
+}: {
+  conversations: ConversationRow[]
+  loadError?: boolean
+  /** Defaults to the participant in the URL. */
+  activeId?: string
+  children: React.ReactNode
+}) {
+  const pathname = usePathname()
+  const open = activeId ?? pathname.match(/^\/messages\/([^/]+)/)?.[1]
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
 
-  const filtered = filter === 'unread' ? conversations.filter(c => c.unread_count > 0) : conversations
+  const unread = conversations.filter(c => c.unread_count > 0)
+  const rows = filter === 'unread' ? unread : conversations
 
   return (
-    <div className="page-pad">
-      <div style={{ display: 'flex', gap: 8, marginBottom: 20 }}>
-        {(['all', 'unread'] as const).map(f => (
-          <button
-            key={f}
-            onClick={() => setFilter(f)}
-            style={{
-              padding: '6px 14px',
-              borderRadius: 8,
-              border: 'none',
-              cursor: 'pointer',
-              fontSize: 12,
-              fontFamily: font.body,
-              fontWeight: 600,
-              background: filter === f ? T.primary : T.surfaceHigh,
-              color: filter === f ? '#fff' : T.onSurfaceVar,
-            }}
-          >
-            {f === 'all' ? 'All' : 'Unread'}
-          </button>
-        ))}
-      </div>
-
-      {filtered.length === 0 ? (
-        <Card style={{ textAlign: 'center', color: T.muted, fontSize: 13, padding: '40px 24px' }}>No conversations yet.</Card>
-      ) : (
-        <Card style={{ padding: 0, overflow: 'hidden' }}>
-          {filtered.map((c, i) => (
+    <div className={styles.work} data-open={!!open}>
+      <div className={styles.list}>
+        <div className="bar">
+          <div className="qtabs">
+            <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>
+              All<sup>{conversations.length}</sup>
+            </button>
+            <button type="button" aria-pressed={filter === 'unread'} onClick={() => setFilter('unread')}>
+              Unread<sup>{unread.length}</sup>
+            </button>
+          </div>
+        </div>
+        {loadError ? (
+          <div className="empty bad">Failed to load conversations.</div>
+        ) : rows.length === 0 ? (
+          <div className="empty">{filter === 'unread' ? 'Nothing unread.' : 'No conversations yet.'}</div>
+        ) : (
+          rows.map(c => (
             <a
               key={c.participant_id}
               href={`/messages/${c.participant_id}`}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: 14,
-                padding: '14px 20px',
-                borderBottom: i < filtered.length - 1 ? `1px solid ${T.border}` : 'none',
-                textDecoration: 'none',
-                background: c.unread_count > 0 ? T.primaryLight : T.white,
-              }}
+              aria-current={c.participant_id === open ? 'page' : undefined}
+              className={`${styles.conv} ${c.unread_count > 0 ? styles.unread : ''}`}
             >
-              <Avatar initials={initialsOf(c.participant_name)} size={40} />
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-                  <span style={{ fontWeight: 700, fontSize: 14, color: T.onSurface, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{c.participant_name}</span>
-                  <span style={{ fontSize: 11, color: T.muted, flexShrink: 0 }}>{fmtTime(c.last_message_at)}</span>
-                </div>
-                <div
-                  style={{
-                    fontSize: 13,
-                    color: T.onSurfaceVar,
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                    whiteSpace: 'nowrap',
-                    marginTop: 2,
-                  }}
-                >
-                  {c.last_message ?? 'No messages yet'}
-                </div>
-              </div>
+              <span className={`cut ${styles.name}`}>{c.participant_name}</span>
+              <span className={styles.time}>{listTime(c.last_message_at)}</span>
+              <span className={`cut ${styles.last}`}>{preview(c.last_message, c.last_message_at)}</span>
               {c.unread_count > 0 && (
-                <span
-                  style={{
-                    background: T.redMid,
-                    color: '#fff',
-                    fontSize: 11,
-                    fontWeight: 700,
-                    borderRadius: 8,
-                    padding: '2px 8px',
-                    flexShrink: 0,
-                  }}
-                >
-                  {c.unread_count}
-                </span>
+                <span className={styles.count} aria-label={`${c.unread_count} unread`}>{c.unread_count}</span>
               )}
             </a>
-          ))}
-        </Card>
-      )}
+          ))
+        )}
+      </div>
+      <div className={styles.pane}>{children}</div>
     </div>
   )
 }

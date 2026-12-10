@@ -28,7 +28,7 @@ export default async function AlertsPage() {
 
   if (error) {
     console.error('absence_events fetch error', error)
-    return <p style={{ padding: 24, color: '#991b1b' }}>Failed to load alerts.</p>
+    return <p className="empty bad">Failed to load alerts.</p>
   }
 
   const visible = (rawEvents ?? [])

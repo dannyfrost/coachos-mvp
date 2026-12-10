@@ -1,80 +1,11 @@
 'use client'
 
-import { useState } from 'react'
-import { Check, ChevronLeft, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { createSupabaseBrowserClient } from '@coaching/supabase/browser'
-import { T, font, Card, Badge, StatusWord, Btn, Avatar, initialsOf } from '../../../../../lib/design-system'
-import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts'
+import { buildDays, sparkPoints, trendOf, type LogData, type MealEntryData, type Trend } from './days'
+import s from './file.module.css'
 
 type UserStatus = 'pending' | 'active' | 'paused' | 'suspended' | 'banned' | 'deactivated'
-type FlashStatus = 'green' | 'yellow' | 'red'
-type SubStatus = 'active' | 'expired' | 'overdue'
-
-type PlatformUserData = {
-  full_name: string
-  email: string
-  status: string
-  created_at: string
-}
-
-type SubscriptionData = {
-  status: string
-  start_date: string | null
-  end_date: string | null
-} | null
-
-type FlashCardData = {
-  id: string
-  status: string
-  last_log_at: string | null
-  computed_at: string | null
-  notes: string | null
-} | null
-
-type LogData = {
-  id: string
-  log_date: string
-  steps: number | null
-  weight: number | null
-  meal_description: string | null
-  meal_photo_key: string | null
-  questions: string | null
-  weight_photo_key: string | null
-}
-
-type PlanAssignmentData = {
-  id: string
-  title: string
-  plan_type: string
-  status: string
-  assigned_at: string
-}
-
-type MessageData = {
-  id: string
-  fromClient: boolean
-  content: string
-  read_at: string | null
-  created_at: string
-}
-
-type AbsenceEventData = {
-  id: string
-  trigger_date: string
-  level: string
-  action_taken: string
-  created_at: string
-  resolved_at: string | null
-}
-
-type MealEntryData = {
-  id: string
-  log_date: string
-  meal_type: 'breakfast' | 'lunch' | 'dinner' | 'snack'
-  description: string | null
-  photo_key: string | null
-  slot: number | null
-}
 
 export type ClientProfileClientProps = {
   clientId: string
@@ -83,39 +14,54 @@ export type ClientProfileClientProps = {
   age: number | null
   heightCm: number | null
   conditionNotes: string | null
-  platformUser: PlatformUserData
-  subscription: SubscriptionData
-  flashCard: FlashCardData
+  platformUser: { full_name: string; email: string; status: string; created_at: string }
+  subscription: { status: string; start_date: string | null; end_date: string | null } | null
+  flashCard: { id: string; status: string; last_log_at: string | null; computed_at: string | null; notes: string | null } | null
   logs: LogData[]
   photoUrlMap: Record<string, string>
-  planAssignments: PlanAssignmentData[]
-  messages: MessageData[]
-  absenceEvents: AbsenceEventData[]
+  planAssignments: { id: string; title: string; plan_type: string; status: string; assigned_at: string }[]
+  messages: { id: string; fromClient: boolean; content: string; read_at: string | null; created_at: string }[]
+  absenceEvents: { id: string; trigger_date: string; level: string; action_taken: string; created_at: string; resolved_at: string | null }[]
   mealEntries: MealEntryData[]
 }
 
-function fmtDate(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+const LABEL: Record<string, string> = {
+  green: 'On track',
+  yellow: 'Needs attention',
+  red: 'At risk',
+  escalated_to_coach: 'Escalated',
+}
+// Falls back to the raw value, capitalised.
+const label = (v: string) => LABEL[v] ?? v.charAt(0).toUpperCase() + v.slice(1).replace(/_/g, ' ')
+const HEALTH_CLASS: Record<string, string> = { green: s.good, yellow: s.warn, red: s.badText }
+
+// UTC keeps server and browser text identical for date-only values.
+function fmtDate(iso: string | null | undefined, year = false): string {
+  if (!iso) return 'not set'
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: year ? 'numeric' : undefined, timeZone: 'UTC' })
 }
 
-function fmtLogDate(dateStr: string): string {
-  const [y, m, d] = dateStr.split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+type Rpc = 'pause_client' | 'unpause_client' | 'deactivate_client' | 'reactivate_client'
+const AFTER: Record<Rpc, [UserStatus, string]> = {
+  pause_client: ['paused', 'pause'],
+  unpause_client: ['active', 'unpause'],
+  deactivate_client: ['deactivated', 'deactivate'],
+  reactivate_client: ['active', 'reactivate'],
 }
 
-function truncate(str: string | null, max: number): string {
-  if (!str) return '—'
-  return str.length > max ? str.slice(0, max) + '…' : str
+function Spark({ trend, name, caption }: { trend: Trend; name: string; caption: string }) {
+  return (
+    <div className={s.trend} title={`Latest ${name}: ${fmtDate(trend.latestDate, true)}`}>
+      <b>{trend.latest.toLocaleString('en')}</b>
+      {trend.values.length > 1 && (
+        <svg viewBox="0 0 130 30" preserveAspectRatio="none" role="img" aria-label={`${name} trend over ${trend.values.length} logs`}>
+          <polyline points={sparkPoints(trend.values)} />
+        </svg>
+      )}
+      <span>{caption}</span>
+    </div>
+  )
 }
-
-function fmtDateTime(iso: string | null | undefined): string {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleString('en-GB', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-}
-
-const BORDER_COLOR: Record<string, string> = { green: T.successMid, yellow: T.amberMid, red: T.redMid, paused: '#d1d5db' }
-const ABSENCE_LEVEL_STATUS: Record<string, string> = { '24h': 'pending', '48h': 'yellow', '72h': 'red' }
 
 export default function ClientProfileClient({
   clientId,
@@ -133,59 +79,33 @@ export default function ClientProfileClient({
   absenceEvents,
   mealEntries,
 }: ClientProfileClientProps) {
-  const [displayStatus, setDisplayStatus] = useState<UserStatus>(platformUser.status as UserStatus)
+  const [status, setStatus] = useState<UserStatus>(platformUser.status as UserStatus)
   const [actionLoading, setActionLoading] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [confirmingDeactivate, setConfirmingDeactivate] = useState(false)
 
-  const [notesValue, setNotesValue] = useState(flashCard?.notes ?? '')
+  const [notes, setNotes] = useState(flashCard?.notes ?? '')
   const [notesSaving, setNotesSaving] = useState(false)
   const [notesSaved, setNotesSaved] = useState(false)
   const [notesError, setNotesError] = useState<string | null>(null)
 
-  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
+  const [photo, setPhoto] = useState<{ url: string; alt: string } | null>(null)
+  const [openDay, setOpenDay] = useState<string | null>(null)
+  const [allAbsences, setAllAbsences] = useState(false)
 
-  const [activeTab, setActiveTab] = useState<'overview' | 'meals' | 'report'>('overview')
+  // "Today" and message times depend on the browser's timezone, so they fill in after mount.
+  const [now, setNow] = useState<Date | null>(null)
+  useEffect(() => setNow(new Date()), [])
 
-  async function handlePause() {
+  async function run(rpc: Rpc) {
     setActionLoading(true)
     setActionError(null)
     const supabase = createSupabaseBrowserClient()
-    const { error } = await supabase.rpc('pause_client', { p_client_id: clientId })
-    setActionLoading(false)
-    if (error) setActionError('Could not pause client. Try again.')
-    else setDisplayStatus('paused')
-  }
-
-  async function handleUnpause() {
-    setActionLoading(true)
-    setActionError(null)
-    const supabase = createSupabaseBrowserClient()
-    const { error } = await supabase.rpc('unpause_client', { p_client_id: clientId })
-    setActionLoading(false)
-    if (error) setActionError('Could not unpause client. Try again.')
-    else setDisplayStatus('active')
-  }
-
-  async function handleDeactivate() {
-    setActionLoading(true)
-    setActionError(null)
-    const supabase = createSupabaseBrowserClient()
-    const { error } = await supabase.rpc('deactivate_client', { p_client_id: clientId })
+    const { error } = await supabase.rpc(rpc, { p_client_id: clientId })
     setActionLoading(false)
     setConfirmingDeactivate(false)
-    if (error) setActionError('Could not deactivate client. Try again.')
-    else setDisplayStatus('deactivated')
-  }
-
-  async function handleReactivate() {
-    setActionLoading(true)
-    setActionError(null)
-    const supabase = createSupabaseBrowserClient()
-    const { error } = await supabase.rpc('reactivate_client', { p_client_id: clientId })
-    setActionLoading(false)
-    if (error) setActionError('Could not reactivate client. Try again.')
-    else setDisplayStatus('active')
+    if (error) setActionError(`Could not ${AFTER[rpc][1]} client. Try again.`)
+    else setStatus(AFTER[rpc][0])
   }
 
   async function handleSaveNotes() {
@@ -194,7 +114,7 @@ export default function ClientProfileClient({
     setNotesSaved(false)
     setNotesError(null)
     const supabase = createSupabaseBrowserClient()
-    const { error } = await supabase.rpc('update_flash_card_notes', { p_card_id: flashCard.id, p_notes: notesValue })
+    const { error } = await supabase.rpc('update_flash_card_notes', { p_card_id: flashCard.id, p_notes: notes })
     setNotesSaving(false)
     if (error) {
       setNotesError('Could not save notes. Try again.')
@@ -204,543 +124,219 @@ export default function ClientProfileClient({
     }
   }
 
-  const MEAL_ORDER = ['breakfast', 'lunch', 'dinner', 'snack'] as const
-  const MEAL_LABELS: Record<string, string> = {
-    breakfast: 'Breakfast',
-    lunch: 'Lunch',
-    dinner: 'Dinner',
-    snack: 'Snack',
+  const days = buildDays(logs, mealEntries)
+  const weight = trendOf(logs, 'weight')
+  const steps = trendOf(logs, 'steps')
+  const today = now?.toLocaleDateString('en-CA') // YYYY-MM-DD
+  const fromClient = messages.filter(m => m.fromClient).length
+  const lastMessage = messages[0] ?? null
+  const unresolved = absenceEvents.filter(e => !e.resolved_at).length
+
+  const toggleDay = (date: string) => setOpenDay(d => (d === date ? null : date))
+
+  const thumb = (key: string | null | undefined, alt: string) => {
+    const url = key ? photoUrlMap[key] : undefined
+    if (!url) return null
+    return (
+      <button type="button" className={s.thumb} onClick={() => setPhoto({ url, alt })} aria-label={`Open ${alt.toLowerCase()}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={url} alt={alt} />
+      </button>
+    )
   }
 
-  const groupedMealsByDate = (mealEntries ?? []).reduce<Record<string, MealEntryData[]>>((acc, entry) => {
-    if (!acc[entry.log_date]) acc[entry.log_date] = []
-    acc[entry.log_date].push(entry)
-    return acc
-  }, {})
+  const meal = (date: string, entry: MealEntryData, name: string) => (
+    <div key={entry.id} className={s.meal}>
+      {thumb(entry.photo_key, `${name} photo`)}
+      {entry.description ? (
+        <button type="button" className={s.text} onClick={() => toggleDay(date)} aria-expanded={openDay === date}>
+          {entry.description}
+        </button>
+      ) : (
+        <span className="mute">No description</span>
+      )}
+    </div>
+  )
 
-  const sortedMealDates = Object.keys(groupedMealsByDate).sort((a, b) => b.localeCompare(a))
+  const cell = (date: string, entry: MealEntryData | null, name: string) =>
+    entry ? meal(date, entry, name) : <span className="mute">No entry</span>
 
   return (
-    <div className="page-pad" style={{ maxWidth: 900, margin: '0 auto' }}>
-      <a href="/clients" className="tap" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: T.primary, fontWeight: 600, fontSize: 13, marginBottom: 18, textDecoration: 'none' }}>
-        <ChevronLeft size={16} strokeWidth={2.5} aria-hidden />
-        Back to Clients
-      </a>
-
-      <div className="profile-header-grid" style={{ marginBottom: 20 }}>
-        <Card>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
-            <div style={{ display: 'flex', gap: 14, alignItems: 'center', minWidth: 0 }}>
-              <Avatar initials={initialsOf(platformUser.full_name)} size={52} />
-              <div style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                <h2 style={{ margin: 0, fontFamily: font.heading, fontWeight: 800, fontSize: 20, color: T.onSurface }}>{platformUser.full_name}</h2>
-                <p style={{ margin: '3px 0 0', fontSize: 13, color: T.muted }}>
-                  {platformUser.email} · Member since {fmtDate(clientCreatedAt)}
-                </p>
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <StatusWord status={displayStatus} />
-              {displayStatus === 'active' && (
-                <Btn small variant="danger" onClick={handlePause} disabled={actionLoading} pending={actionLoading}>
-                  {actionLoading ? '...' : 'Pause'}
-                </Btn>
-              )}
-              {displayStatus === 'paused' && (
-                <Btn small variant="success" onClick={handleUnpause} disabled={actionLoading} pending={actionLoading}>
-                  {actionLoading ? '...' : 'Unpause'}
-                </Btn>
-              )}
-              {(displayStatus === 'active' || displayStatus === 'paused') && !confirmingDeactivate && (
-                <Btn small variant="secondary" onClick={() => setConfirmingDeactivate(true)} disabled={actionLoading}>
-                  Deactivate
-                </Btn>
-              )}
-              {displayStatus === 'deactivated' && (
-                <Btn small variant="success" onClick={handleReactivate} disabled={actionLoading} pending={actionLoading}>
-                  {actionLoading ? '...' : 'Reactivate'}
-                </Btn>
-              )}
-            </div>
+    <div className={`screen ${s.screen}`}>
+      <header className={s.head}>
+        <h1>{platformUser.full_name}</h1>
+        {flashCard ? (
+          <span className={`${s.tag} ${HEALTH_CLASS[flashCard.status] ?? ''}`}>
+            {label(flashCard.status)} <small className="mute">as of {fmtDate(flashCard.computed_at)}</small>
+          </span>
+        ) : (
+          <span className={`${s.tag} mute`}>Health not computed yet</span>
+        )}
+        {(weight || steps) && (
+          <div className={s.trends}>
+            {weight && (
+              <Spark trend={weight} name="weight" caption={weight.days > 0 ? `kg, ${weight.change > 0 ? '+' : ''}${weight.change.toFixed(1)} in ${weight.days} days` : 'kg'} />
+            )}
+            {steps && <Spark trend={steps} name="steps" caption={`steps, avg ${steps.average.toLocaleString('en')}`} />}
           </div>
-          {confirmingDeactivate && (
-            <div style={{ marginTop: 12, padding: 12, background: T.redBg, borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 12, color: T.red, fontWeight: 600 }}>
-                This marks the client as deactivated. Their data is preserved and they can be reactivated anytime. Confirm?
-              </span>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <Btn small variant="danger" onClick={handleDeactivate} disabled={actionLoading} pending={actionLoading}>
-                  {actionLoading ? '...' : 'Confirm Deactivate'}
-                </Btn>
-                <Btn small variant="secondary" onClick={() => setConfirmingDeactivate(false)} disabled={actionLoading}>
-                  Cancel
-                </Btn>
-              </div>
-            </div>
+        )}
+        <div className={s.acts}>
+          <a className="b main tap" href={`/messages/${clientId}`}>Message</a>
+          {status === 'active' && <button type="button" className="b" disabled={actionLoading} onClick={() => run('pause_client')}>Pause</button>}
+          {status === 'paused' && <button type="button" className="b" disabled={actionLoading} onClick={() => run('unpause_client')}>Unpause</button>}
+          {(status === 'active' || status === 'paused') && !confirmingDeactivate && (
+            <button type="button" className="b" disabled={actionLoading} onClick={() => setConfirmingDeactivate(true)}>Deactivate</button>
           )}
-          {actionError && <p style={{ color: T.red, fontSize: 12, marginTop: 10 }}>{actionError}</p>}
-          {subscription && (
-            <div style={{ marginTop: 14, padding: 12, background: T.surfaceLow, borderRadius: 8, display: 'flex', alignItems: 'center', gap: 8 }}>
-              <StatusWord status={subscription.status} />
-              <span style={{ fontSize: 12, color: T.onSurfaceVar }}>
-                {fmtDate(subscription.start_date)} – {fmtDate(subscription.end_date)}
-              </span>
-            </div>
-          )}
-        </Card>
+          {status === 'deactivated' && <button type="button" className="b" disabled={actionLoading} onClick={() => run('reactivate_client')}>Reactivate</button>}
+        </div>
+      </header>
 
-        <div
-          style={{
-            background: T.white,
-            borderRadius: 8,
-            overflow: 'hidden',
-            borderLeft: `4px solid ${flashCard ? (BORDER_COLOR[flashCard.status] ?? '#d1d5db') : '#d1d5db'}`,
-          }}
-        >
-          <div style={{ padding: '12px 16px', borderBottom: `1px solid ${T.border}`, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: 12, fontWeight: 700, color: T.onSurface }}>Flash card</span>
-            {flashCard && <StatusWord status={flashCard.status} />}
-          </div>
-          <div style={{ padding: '12px 16px' }}>
-            {flashCard === null ? (
-              <p style={{ fontSize: 13, color: T.muted, margin: 0 }}>Flash card data not yet computed.</p>
-            ) : (
-              <>
-                <div style={{ display: 'flex', gap: 16, marginBottom: 8, fontSize: 12, color: T.muted, flexWrap: 'wrap' }}>
-                  <span>Last log: {fmtDate(flashCard.last_log_at)}</span>
-                  <span>Computed: {fmtDate(flashCard.computed_at)}</span>
-                </div>
-                <textarea
-                  value={notesValue}
-                  onChange={e => setNotesValue(e.target.value)}
-                  rows={3}
-                  placeholder="Add coach notes..."
-                  style={{
-                    width: '100%',
-                    border: 'none',
-                    background: T.surfaceLow,
-                    borderBottom: `2px solid ${T.primary}`,
-                    borderRadius: '8px 8px 0 0',
-                    padding: '7px 10px',
-                    fontFamily: font.body,
-                    fontSize: 12,
-                    outline: 'none',
-                    resize: 'none',
-                    boxSizing: 'border-box',
-                  }}
-                />
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 8 }}>
-                  <Btn small variant="secondary" onClick={handleSaveNotes} disabled={notesSaving} pending={notesSaving}>
-                    {notesSaving ? 'Saving…' : 'Save notes'}
-                  </Btn>
-                  {notesSaved && (
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 12, color: T.success, fontWeight: 600 }}>
-                      <Check size={14} aria-hidden />
-                      Saved
-                    </span>
+      <div className={s.meta}>
+        <span>Status <b>{label(status)}</b></span>
+        <span>Age <b>{age ?? 'Not set'}</b></span>
+        <span>Height <b>{heightCm !== null ? `${heightCm} cm` : 'Not set'}</b></span>
+        <span>Conditions <b>{conditionNotes?.trim() || 'None reported'}</b></span>
+        <span>
+          Subscription{' '}
+          <b className={subscription && subscription.status !== 'active' ? s.badText : ''}>
+            {subscription
+              ? `${subscription.status === 'active' ? '' : `${label(subscription.status)}, `}${fmtDate(subscription.start_date, true)} to ${fmtDate(subscription.end_date, true)}`
+              : 'None'}
+          </b>
+        </span>
+        <span>Last log <b>{flashCard?.last_log_at ? fmtDate(flashCard.last_log_at, true) : 'None'}</b></span>
+        <span>Member since <b>{fmtDate(clientCreatedAt, true)}</b></span>
+        <span>{platformUser.email}</span>
+      </div>
+
+      {confirmingDeactivate && (
+        <div className={s.confirm}>
+          <span>This marks the client as deactivated. Their data is preserved and they can be reactivated anytime. Confirm?</span>
+          <button type="button" className={`b ${s.danger}`} disabled={actionLoading} onClick={() => run('deactivate_client')}>{actionLoading ? '…' : 'Confirm deactivate'}</button>
+          <button type="button" className="b" disabled={actionLoading} onClick={() => setConfirmingDeactivate(false)}>Cancel</button>
+        </div>
+      )}
+      {actionError && <p className={`bad ${s.confirm}`} role="alert">{actionError}</p>}
+
+      <div className={s.grid}>
+        <div className={s.table}>
+          {days.length === 0 ? (
+            <div className="empty">No logs or meals recorded yet.</div>
+          ) : (
+            <>
+              <div className={`r cols ${s.row}`}>
+                <span className={s.day}>Day</span>
+                <span>Weight</span>
+                <span>Steps</span>
+                <span>Breakfast</span>
+                <span>Lunch</span>
+                <span>Dinner</span>
+                <span>Snacks</span>
+                <span>Question</span>
+              </div>
+              {days.map(d => (
+                <div key={d.date} className={`r ${s.row} ${openDay === d.date ? s.open : ''}`}>
+                  <span className={s.day}>
+                    {d.date === today ? 'Today' : fmtDate(d.date, d.date.slice(0, 4) !== days[0].date.slice(0, 4))}
+                  </span>
+                  <span className={s.weight}>
+                    {thumb(d.log?.weight_photo_key, 'Scale photo')}
+                    {d.log?.weight != null ? d.log.weight.toFixed(1) : <span className="mute">None</span>}
+                  </span>
+                  <span>{d.log?.steps != null ? d.log.steps.toLocaleString('en') : <span className="mute">None</span>}</span>
+                  {cell(d.date, d.breakfast, 'Breakfast')}
+                  {cell(d.date, d.lunch, 'Lunch')}
+                  {cell(d.date, d.dinner, 'Dinner')}
+                  {d.snacks.length > 0 ? (
+                    <div className={s.snacks}>{d.snacks.map(m => meal(d.date, m, `Snack ${m.slot ?? 1}`))}</div>
+                  ) : (
+                    <span className="mute">No entry</span>
                   )}
-                  {notesError && <span style={{ fontSize: 12, color: T.red }}>{notesError}</span>}
+                  {d.log?.questions ? (
+                    <button type="button" className={`${s.text} mute`} onClick={() => toggleDay(d.date)} aria-expanded={openDay === d.date}>
+                      {d.log.questions}
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                </div>
+              ))}
+            </>
+          )}
+        </div>
+
+        <aside className={s.side}>
+          <section>
+            <h2>Coach notes</h2>
+            {flashCard ? (
+              <>
+                <textarea value={notes} onChange={e => setNotes(e.target.value)} rows={3} placeholder="Add coach notes" aria-label="Coach notes" />
+                <div className={s.save}>
+                  <button type="button" className="b" disabled={notesSaving} onClick={handleSaveNotes}>{notesSaving ? 'Saving…' : 'Save notes'}</button>
+                  {notesSaved && <span role="status">Saved</span>}
+                  {notesError && <span className="bad" role="alert">{notesError}</span>}
                 </div>
               </>
+            ) : (
+              <p className="mute">Notes open once health is first computed.</p>
             )}
-          </div>
-        </div>
-      </div>
+          </section>
 
-      <div style={{ display: 'flex', gap: 20, padding: '10px 16px', background: T.surfaceLow, borderRadius: 8, marginBottom: 18, fontSize: 12, flexWrap: 'wrap' }}>
-        <span><span style={{ color: T.muted }}>Age: </span><span style={{ fontWeight: 600, color: T.onSurface }}>{age !== null ? `${age} yrs` : 'Not set'}</span></span>
-        <span><span style={{ color: T.muted }}>Height: </span><span style={{ fontWeight: 600, color: T.onSurface }}>{heightCm !== null ? `${heightCm} cm` : 'Not set'}</span></span>
-        <span><span style={{ color: T.muted }}>Conditions: </span><span style={{ fontWeight: 600, color: T.onSurface }}>{conditionNotes && conditionNotes.trim().length > 0 ? conditionNotes : 'None reported'}</span></span>
-      </div>
-
-      <div style={{ display: 'flex', gap: 4, borderBottom: `1px solid ${T.border}`, marginBottom: 18 }}>
-        {(['overview', 'meals', 'report'] as const).map(tab => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab)}
-            style={{
-              padding: '8px 16px',
-              border: 'none',
-              background: 'none',
-              cursor: 'pointer',
-              fontFamily: font.body,
-              fontSize: 13,
-              fontWeight: activeTab === tab ? 700 : 500,
-              color: activeTab === tab ? T.primary : T.muted,
-              textDecoration: activeTab === tab ? 'underline' : 'none',
-              textUnderlineOffset: 3,
-            }}
-          >
-            {tab === 'overview' ? 'Overview' : tab === 'meals' ? 'Meals' : 'Report'}
-          </button>
-        ))}
-      </div>
-
-      <div key={activeTab} className="tab-fade">
-      {activeTab === 'overview' && (
-        <>
-          <SectionHeader>Daily Log Timeline</SectionHeader>
-          {logs.length === 0 ? (
-            <Card style={{ color: T.muted, fontSize: 13 }}>No logs recorded yet.</Card>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              {logs.map(log => {
-                const dayMeals = groupedMealsByDate[log.log_date] ?? []
-                const dayMealWithPhoto = dayMeals.find(m => m.photo_key)
-                const photoUrl = dayMealWithPhoto?.photo_key ? photoUrlMap[dayMealWithPhoto.photo_key] : undefined
-                const weightPhotoUrl = log.weight_photo_key ? photoUrlMap[log.weight_photo_key] : undefined
-                const mealSummary = dayMeals.length > 0
-                  ? dayMeals.filter(m => m.description).map(m => m.description).join(' · ') || null
-                  : null
-                return (
-                  <Card key={log.id} style={{ padding: '14px 18px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
-                      <span style={{ fontFamily: font.heading, fontWeight: 700, fontSize: 14, color: T.onSurface }}>{fmtLogDate(log.log_date)}</span>
-                      <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                          <span style={{ fontSize: 12, color: T.muted }}>{log.weight != null ? `${log.weight.toFixed(1)} kg` : '—'}</span>
-                          {weightPhotoUrl && (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={weightPhotoUrl}
-                              alt="Weight scale photo"
-                              width={44}
-                              height={44}
-                              style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 8, cursor: 'pointer' }}
-                              onClick={() => setLightboxUrl(weightPhotoUrl)}
-                            />
-                          )}
-                        </div>
-                        <span style={{ fontSize: 12, color: T.muted }}>{log.steps ?? '—'} steps</span>
-                        {photoUrl && (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={photoUrl}
-                            alt="Meal photo"
-                            width={40}
-                            height={40}
-                            style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 8, cursor: 'pointer' }}
-                            onClick={() => setLightboxUrl(photoUrl)}
-                          />
-                        )}
-                      </div>
-                    </div>
-                    <p style={{ margin: 0, fontSize: 13, color: T.onSurfaceVar, lineHeight: 1.6 }}>{truncate(mealSummary, 200)}</p>
-                    {log.questions && (
-                      <p style={{ margin: '6px 0 0', fontSize: 12, color: T.muted, fontStyle: 'italic' }}>{truncate(log.questions, 160)}</p>
-                    )}
-                  </Card>
-                )
-              })}
-            </div>
-          )}
-        </>
-      )}
-
-      {activeTab === 'meals' && (
-        <>
-          <SectionHeader>Meal Entries Timeline</SectionHeader>
-          {sortedMealDates.length === 0 ? (
-            <Card style={{ color: T.muted, fontSize: 13 }}>No meal entries recorded yet.</Card>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              {sortedMealDates.map(date => {
-                const dayEntries = groupedMealsByDate[date] ?? []
-                return (
-                  <Card key={date} style={{ padding: '16px 20px' }}>
-                    <div style={{ fontFamily: font.heading, fontWeight: 700, fontSize: 14, color: T.onSurface, marginBottom: 12 }}>
-                      {fmtLogDate(date)}
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                      {MEAL_ORDER.flatMap(mType =>
-                        mType === 'snack'
-                          ? dayEntries.filter(e => e.meal_type === 'snack').sort((a, b) => (a.slot ?? 1) - (b.slot ?? 1))
-                          : dayEntries.filter(e => e.meal_type === mType).slice(0, 1)
-                      ).map(entry => {
-                        const mType = entry.meal_type
-                        // legacy snack rows have slot null -> Snack 1
-                        const mealLabel = mType === 'snack' ? `Snack ${entry.slot ?? 1}` : MEAL_LABELS[mType]
-                        const photoUrl = entry.photo_key ? photoUrlMap[entry.photo_key] : undefined
-                        return (
-                          <div
-                            key={entry.id}
-                            style={{
-                              padding: '10px 14px',
-                              background: T.surfaceLow,
-                              borderRadius: 8,
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'flex-start',
-                              gap: 12,
-                            }}
-                          >
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                              <div style={{ fontSize: 12, fontWeight: 700, color: T.primary, marginBottom: 4 }}>
-                                {mealLabel}
-                              </div>
-                              <p style={{ margin: 0, fontSize: 13, color: T.onSurfaceVar, lineHeight: 1.5 }}>
-                                {entry.description ? truncate(entry.description, 300) : <span style={{ color: T.muted, fontStyle: 'italic' }}>No description</span>}
-                              </p>
-                            </div>
-                            {photoUrl && (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={photoUrl}
-                                alt={`${mealLabel} photo`}
-                                width={48}
-                                height={48}
-                                style={{ width: 48, height: 48, objectFit: 'cover', borderRadius: 8, cursor: 'pointer', flexShrink: 0 }}
-                                onClick={() => setLightboxUrl(photoUrl)}
-                              />
-                            )}
-                          </div>
-                        )
-                      })}
-                    </div>
-                  </Card>
-                )
-              })}
-            </div>
-          )}
-        </>
-      )}
-
-      {activeTab === 'report' && (
-        <ClientReportPanel
-          flashCard={flashCard}
-          logs={logs}
-          planAssignments={planAssignments}
-          messages={messages}
-          absenceEvents={absenceEvents}
-        />
-      )}
-      </div>
-
-      {lightboxUrl !== null && (
-        <div
-          className="modal-backdrop"
-          style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50 }}
-          onClick={() => setLightboxUrl(null)}
-        >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            className="modal-panel"
-            src={lightboxUrl}
-            alt="Meal photo"
-            style={{ maxHeight: '90dvh', maxWidth: '90vw', objectFit: 'contain' }}
-            onClick={e => e.stopPropagation()}
-          />
-          <button
-            onClick={() => setLightboxUrl(null)}
-            style={{ position: 'absolute', top: 'max(12px, env(safe-area-inset-top))', right: 'max(12px, env(safe-area-inset-right))', width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 8, background: 'rgba(0,0,0,0.5)', border: 'none', color: '#fff', display: 'flex', cursor: 'pointer' }}
-            aria-label="Close photo"
-          >
-            <X size={28} aria-hidden />
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
-
-function SectionHeader({ children }: { children: React.ReactNode }) {
-  return (
-    <div style={{ fontSize: 13, fontWeight: 700, color: T.onSurface, marginBottom: 12 }}>
-      {children}
-    </div>
-  )
-}
-
-function TrendChart({ points, unit, color }: { points: { date: string; value: number | null }[]; unit: string; color: string }) {
-  const hasData = points.some(p => p.value !== null)
-  // Draw the line in once on mount, unless the viewer prefers reduced motion.
-  const animate = typeof window !== 'undefined' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (!hasData) {
-    return <p style={{ fontSize: 13, color: T.muted, margin: 0 }}>No data in this window.</p>
-  }
-  const data = points.map(p => ({
-    label: new Date(p.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }),
-    value: p.value,
-  }))
-  return (
-    <div style={{ width: '100%', height: 180 }}>
-      <ResponsiveContainer>
-        <LineChart data={data} margin={{ top: 8, right: 12, left: -8, bottom: 0 }}>
-          <CartesianGrid stroke={T.border} vertical={false} />
-          <XAxis
-            dataKey="label"
-            tick={{ fontSize: 11, fill: T.muted }}
-            tickLine={false}
-            axisLine={{ stroke: T.border }}
-            minTickGap={16}
-          />
-          <YAxis
-            tick={{ fontSize: 11, fill: T.muted }}
-            tickLine={false}
-            axisLine={false}
-            width={40}
-            domain={['dataMin - 1', 'dataMax + 1']}
-          />
-          <Tooltip
-            contentStyle={{ borderRadius: 4, border: `1px solid ${T.border}`, fontSize: 12, fontFamily: font.body, boxShadow: 'none' }}
-            labelStyle={{ color: T.muted }}
-            formatter={(value) => [`${value} ${unit}`, '']}
-          />
-          <Line
-            type="monotone"
-            dataKey="value"
-            stroke={color}
-            strokeWidth={2}
-            dot={{ r: 3, fill: color }}
-            activeDot={{ r: 4 }}
-            connectNulls
-            isAnimationActive={animate}
-            animationDuration={700}
-          />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
-  )
-}
-
-function ClientReportPanel({
-  flashCard,
-  logs,
-  planAssignments,
-  messages,
-  absenceEvents,
-}: {
-  flashCard: FlashCardData
-  logs: LogData[]
-  planAssignments: PlanAssignmentData[]
-  messages: MessageData[]
-  absenceEvents: AbsenceEventData[]
-}) {
-  const chronoLogs = [...logs].reverse()
-  const weightPoints = chronoLogs.map(l => ({ date: l.log_date, value: l.weight }))
-  const stepsPoints = chronoLogs.map(l => ({ date: l.log_date, value: l.steps }))
-
-  const messagesFromClient = messages.filter(m => m.fromClient).length
-  const lastMessage = messages[0] ?? null
-
-  const unresolvedAbsences = absenceEvents.filter(e => !e.resolved_at).length
-  const [showAllAbsences, setShowAllAbsences] = useState(false)
-  const visibleAbsences = showAllAbsences ? absenceEvents : absenceEvents.slice(0, 5)
-
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-      <div>
-        <SectionHeader>Flash Card Status</SectionHeader>
-        <Card>
-          {flashCard === null ? (
-            <p style={{ fontSize: 13, color: T.muted, margin: 0 }}>Not yet computed.</p>
-          ) : (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <StatusWord status={flashCard.status} />
-              <span style={{ fontSize: 12, color: T.muted }}>as of {fmtDate(flashCard.computed_at)}</span>
-            </div>
-          )}
-          <p style={{ fontSize: 11, color: T.muted, marginTop: 10, marginBottom: 0 }}>
-            Current status only — flash cards store a single live value per client, not a history of past color changes.
-          </p>
-        </Card>
-      </div>
-
-      <div>
-        <SectionLabelRow left="Weight Trend" right={`last ${chronoLogs.length} logs`} />
-        <Card>
-          <TrendChart points={weightPoints} unit="kg" color={T.primary} />
-        </Card>
-      </div>
-
-      <div>
-        <SectionLabelRow left="Steps Trend" right={`last ${chronoLogs.length} logs`} />
-        <Card>
-          <TrendChart points={stepsPoints} unit="steps" color={T.successMid} />
-        </Card>
-      </div>
-
-      <div>
-        <SectionHeader>Plan History</SectionHeader>
-        {planAssignments.length === 0 ? (
-          <Card style={{ color: T.muted, fontSize: 13 }}>No plans assigned yet.</Card>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <section>
+            <h2>Plans</h2>
+            {planAssignments.length === 0 && <p className="mute">No plans assigned yet.</p>}
             {planAssignments.map(p => (
-              <Card key={p.id} style={{ padding: '10px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <Badge status={p.plan_type} small />
-                  <span style={{ fontSize: 13, fontWeight: 600, color: T.onSurface }}>{p.title}</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <span style={{ fontSize: 12, color: T.muted }}>{fmtDate(p.assigned_at)}</span>
-                  <StatusWord status={p.status} />
-                </div>
-              </Card>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div>
-        <SectionHeader>Messages</SectionHeader>
-        <Card>
-          <div style={{ display: 'flex', gap: 20, marginBottom: lastMessage ? 12 : 0, fontSize: 12, color: T.muted, flexWrap: 'wrap' }}>
-            <span>{messages.length} total</span>
-            <span>{messagesFromClient} from client</span>
-            <span>{messages.length - messagesFromClient} from coach/staff</span>
-          </div>
-          {lastMessage ? (
-            <div style={{ padding: 10, background: T.surfaceLow, borderRadius: 8 }}>
-              <div style={{ fontSize: 11, color: T.muted, marginBottom: 4 }}>
-                Last message · {lastMessage.fromClient ? 'from client' : 'to client'} · {fmtDateTime(lastMessage.created_at)}
+              <div key={p.id} className={s.li}>
+                <div>{p.title}, {p.plan_type}</div>
+                <span>{label(p.status)}, {fmtDate(p.assigned_at)}</span>
               </div>
-              <p style={{ margin: 0, fontSize: 13, color: T.onSurfaceVar }}>{truncate(lastMessage.content, 160)}</p>
-            </div>
-          ) : (
-            <p style={{ fontSize: 13, color: T.muted, margin: 0 }}>No messages yet.</p>
-          )}
-        </Card>
-      </div>
+            ))}
+          </section>
 
-      <div>
-        <SectionLabelRow left="Absence Events" right={unresolvedAbsences > 0 ? `${unresolvedAbsences} unresolved` : 'all resolved'} />
-        {absenceEvents.length === 0 ? (
-          <Card style={{ color: T.muted, fontSize: 13 }}>No absence events recorded.</Card>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {visibleAbsences.map(e => (
-              <Card key={e.id} style={{ padding: '10px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  <StatusWord status={ABSENCE_LEVEL_STATUS[e.level] ?? 'pending'} labelOverride={e.level} />
-                  <span style={{ fontSize: 12, color: T.muted }}>triggered {fmtDate(e.trigger_date)}</span>
-                </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                  {e.resolved_at && <span style={{ fontSize: 12, color: T.muted }}>resolved {fmtDate(e.resolved_at)}</span>}
-                  <StatusWord status={e.action_taken} />
-                </div>
-              </Card>
+          <section>
+            {/* The query returns at most 50, so a full page is not a total. */}
+            <h2>Messages, {messages.length >= 50 ? 'last 50' : `${messages.length} total`} ({fromClient} from client)</h2>
+            {lastMessage ? (
+              <a className={s.message} href={`/messages/${clientId}`}>
+                <span className="mute">
+                  {lastMessage.fromClient ? 'From client' : 'To client'}
+                  {now && `, ${new Date(lastMessage.created_at).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`}
+                </span>
+                <span className={s.clamp}>{lastMessage.content}</span>
+              </a>
+            ) : (
+              <p className="mute">No messages yet.</p>
+            )}
+          </section>
+
+          <section>
+            <h2>
+              Absences
+              {absenceEvents.length > 0 && (unresolved > 0 ? <span className="bad">, {unresolved} unresolved</span> : ', all resolved')}
+            </h2>
+            {absenceEvents.length === 0 && <p className="mute">No absence events recorded.</p>}
+            {(allAbsences ? absenceEvents : absenceEvents.slice(0, 5)).map(e => (
+              <div key={e.id} className={s.li}>
+                <div>{e.level}, {fmtDate(e.trigger_date)}</div>
+                <span>{label(e.action_taken)}{e.resolved_at && `, resolved ${fmtDate(e.resolved_at)}`}</span>
+              </div>
             ))}
             {absenceEvents.length > 5 && (
-              <button
-                onClick={() => setShowAllAbsences(v => !v)}
-                style={{ alignSelf: 'flex-start', background: 'none', border: 'none', padding: '4px 0', cursor: 'pointer', color: T.primary, fontSize: 13, fontWeight: 600, fontFamily: font.body }}
-              >
-                {showAllAbsences ? 'Show less' : `Show all ${absenceEvents.length}`}
+              <button type="button" className="b" onClick={() => setAllAbsences(v => !v)}>
+                {allAbsences ? 'Show less' : `Show all ${absenceEvents.length}`}
               </button>
             )}
-          </div>
-        )}
+          </section>
+        </aside>
       </div>
-    </div>
-  )
-}
 
-function SectionLabelRow({ left, right }: { left: string; right: string }) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: 12 }}>
-      <div style={{ fontSize: 13, fontWeight: 700, color: T.onSurface }}>{left}</div>
-      <div style={{ fontSize: 11, color: T.muted }}>{right}</div>
+      {photo && (
+        <div className={`modal-backdrop ${s.lightbox}`} onClick={() => setPhoto(null)} role="dialog" aria-label={photo.alt}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="modal-panel" src={photo.url} alt={photo.alt} onClick={e => e.stopPropagation()} />
+          <button type="button" className="b" onClick={() => setPhoto(null)} aria-label="Close photo">Close</button>
+        </div>
+      )}
     </div>
   )
 }

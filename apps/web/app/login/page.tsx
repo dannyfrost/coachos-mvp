@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createSupabaseBrowserClient } from '@coaching/supabase/browser'
-import { T, shadow, font, Btn, FieldLabel, inputStyle } from '../../lib/design-system'
+import s from './auth.module.css'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -33,84 +33,45 @@ export default function LoginPage() {
   }
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        minHeight: '100dvh',
-        background: T.surface,
-        fontFamily: font.body,
-        padding: 16,
-      }}
-    >
-      <form
-        onSubmit={handleSubmit}
-        className="auth-card"
-        style={{ maxWidth: 380, padding: '2.5rem', background: T.white, borderRadius: 8, border: `1px solid ${T.border}`, boxShadow: shadow.float }}
-      >
-        <div
-          style={{
-            fontSize: 11,
-            fontWeight: 700,
-            letterSpacing: '0.1em',
-            color: T.primary,
-            textTransform: 'uppercase',
-            marginBottom: 6,
-          }}
-        >
-          CoachOS
-        </div>
-        <h1 style={{ margin: '0 0 1.5rem', fontFamily: font.heading, fontWeight: 800, fontSize: 22, color: T.onSurface }}>
-          Sign in
-        </h1>
+    <main className={s.page}>
+      <form onSubmit={handleSubmit} className={s.form}>
+        <div className={s.brand}>CoachOS</div>
+        <h1 className={s.title}>Sign in</h1>
         {error && (
-          <div
-            style={{
-              background: T.redBg,
-              color: T.red,
-              padding: '0.75rem',
-              borderRadius: 8,
-              marginBottom: '1rem',
-              fontSize: 13,
-              fontWeight: 600,
-            }}
-          >
+          <p role="alert" className={`${s.error} bad`}>
             {error}
-          </div>
+          </p>
         )}
-        <div style={{ marginBottom: '1rem' }}>
-          <FieldLabel>Email</FieldLabel>
+        <label className={s.field}>
+          Email
           <input
             type="email"
             value={email}
             onChange={e => setEmail(e.target.value)}
             required
             autoComplete="email"
-            style={inputStyle}
           />
-        </div>
-        <div style={{ marginBottom: '1.75rem' }}>
-          <FieldLabel>Password</FieldLabel>
+        </label>
+        <label className={s.field}>
+          Password
           <input
             type="password"
             value={password}
             onChange={e => setPassword(e.target.value)}
             required
             autoComplete="current-password"
-            style={inputStyle}
           />
-        </div>
-        <Btn type="submit" full disabled={loading} pending={loading}>
+        </label>
+        <button type="submit" className={`b main ${s.submit}`} disabled={loading}>
           {loading ? 'Signing in...' : 'Sign in'}
-        </Btn>
-        <div style={{ marginTop: 20, textAlign: 'center', fontSize: 13, color: T.muted }}>
+        </button>
+        <div className={s.alt}>
           New coach?{' '}
-          <a href="/signup" className="tap" style={{ display: 'inline-flex', alignItems: 'center', color: T.primary, fontWeight: 600, textDecoration: 'none' }}>
+          <a href="/signup" className="tap">
             Create an account
           </a>
         </div>
       </form>
-    </div>
+    </main>
   )
 }

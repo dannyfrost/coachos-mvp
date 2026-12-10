@@ -1,266 +1,288 @@
 'use client'
 
-import { useState, useMemo } from 'react'
-import { Search } from 'lucide-react'
-import FlashCard from './FlashCard'
-import NeedsAttentionPanel, { AttentionItem } from './NeedsAttentionPanel'
-import { T, font, Card, SectionLabel } from '../../../../lib/design-system'
-
-type FlashCardData = {
-  id: string
-  client_id: string
-  status: string
-  reason: string | null
-  food_summary: string | null
-  interpretation: string | null
-  notes: string | null
-  last_log_at: string | null
-  computed_at: string
-}
-
-type ClientData = {
-  id: string
-  status: string
-  full_name: string | null
-}
-
-type SubscriptionData = {
-  plan_name: string | null
-  current_period_end: string | null
-  status: string
-} | null
-
-type WeekLogEntry = { log_date: string; weight: number | null; steps: number | null }
-
-type PlanInfo = { title: string; type: string; assigned_at: string; week: number }
+import { Fragment, useMemo, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
+import { createSupabaseBrowserClient } from '@coaching/supabase/browser'
+import { buildRows, rowsFor, shortDate, DAYS, type Alert, type Client, type FlashCard, type Log, type Row, type Tab } from './today'
+import s from './today.module.css'
 
 type Props = {
-  flashCards: FlashCardData[]
-  clients: ClientData[]
-  missingCheckIns: number
-  subscription: SubscriptionData
-  weekLogsByClientId: Record<string, WeekLogEntry[]>
-  planByClientId: Record<string, PlanInfo>
+  today: string
+  clients: Client[]
+  flashCards: FlashCard[]
+  logs: Log[]
+  alerts: Alert[]
+  planByClientId: Record<string, { title: string; week: number }>
+  trialEndsAt: string | null
   unreadCount: number
-  adherencePct: number
-  attentionItems: AttentionItem[]
-  coachName: string
+  loadFailed: boolean
 }
 
-function greeting(): string {
-  const h = new Date().getHours()
-  if (h < 12) return 'Good morning'
-  if (h < 18) return 'Good afternoon'
-  return 'Good evening'
-}
+const TABS: { id: Tab; label: string; empty: string }[] = [
+  { id: 'needs', label: 'Who needs me?', empty: 'Nobody needs you right now.' },
+  { id: 'losing', label: 'Who is losing weight?', empty: `Nobody is down over ${DAYS} days.` },
+  { id: 'asked', label: 'Who asked something?', empty: `No questions in the last ${DAYS} days.` },
+  { id: 'showed', label: 'Who showed up?', empty: 'No check-ins yet today.' },
+  { id: 'all', label: 'Everyone', empty: 'No clients to show.' },
+]
 
-function firstName(name: string): string {
-  return name.trim().split(/\s+/)[0] || ''
-}
+const STATUS_LABEL: Record<string, string> = { red: 'At risk', yellow: 'Needs attention', green: 'On track' }
 
-const SEVERITY_ORDER: Record<string, number> = { red: 0, yellow: 1, green: 2, paused: 3 }
-const FILTERS = ['all', 'red', 'yellow', 'green', 'paused'] as const
+function Spark({ points }: { points: Row['points'] }) {
+  if (points.length < 2) return <svg className={s.spark} aria-hidden="true" />
+  const kgs = points.map(p => p[1])
+  const lo = Math.min(...kgs)
+  const span = Math.max(...kgs) - lo
+  const xy = points.map(([day, kg]) => [(day * 56) / (DAYS - 1), span ? 18 - ((kg - lo) / span) * 18 : 9])
+  const [x, y] = xy[xy.length - 1]
+  return (
+    <svg className={s.spark} viewBox="0 0 56 18" preserveAspectRatio="none" aria-hidden="true">
+      <polyline points={xy.map(p => p.join()).join(' ')} vectorEffect="non-scaling-stroke" />
+      {/* dashed tail: no weigh-in since */}
+      {x < 56 && <line x1={x} y1={y} x2={56} y2={y} vectorEffect="non-scaling-stroke" />}
+    </svg>
+  )
+}
 
 export default function DashboardClient({
-  flashCards: initialCards,
+  today,
   clients,
-  missingCheckIns,
-  subscription,
-  weekLogsByClientId,
+  flashCards,
+  logs,
+  alerts,
   planByClientId,
+  trialEndsAt,
   unreadCount,
-  adherencePct,
-  attentionItems,
-  coachName,
+  loadFailed,
 }: Props) {
-  const [cards, setCards] = useState<FlashCardData[]>(initialCards)
+  const [cards, setCards] = useState(flashCards)
+  const [tab, setTab] = useState<Tab>('needs')
   const [search, setSearch] = useState('')
-  const [statusFilter, setStatusFilter] = useState<(typeof FILTERS)[number]>('all')
+  const [status, setStatus] = useState('')
+  const [open, setOpen] = useState<string | null>(null)
+  // Drafts live here so closing a row does not lose an unsaved note.
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
+  const [busy, setBusy] = useState<Record<string, boolean>>({})
+  const [message, setMessage] = useState<Record<string, { text: string; bad?: boolean }>>({})
 
-  const clientMap = useMemo(() => {
-    const map = new Map<string, ClientData>()
-    clients.forEach(c => map.set(c.id, c))
-    return map
-  }, [clients])
+  const rows = useMemo(() => buildRows(clients, cards, logs, alerts, today), [clients, cards, logs, alerts, today])
 
-  const activeCount = useMemo(() => clients.filter(c => c.status === 'active').length, [clients])
-
-  const stats = useMemo(
-    () => ({
-      red: cards.filter(c => c.status === 'red').length,
-      yellow: cards.filter(c => c.status === 'yellow').length,
-      green: cards.filter(c => c.status === 'green').length,
-    }),
-    [cards]
+  const term = search.trim().toLowerCase()
+  const shown = rowsFor(tab, rows).filter(
+    r =>
+      (!term || r.name.toLowerCase().includes(term)) &&
+      (!status || (status === 'paused' ? r.clientStatus === 'paused' : r.card?.status === status))
   )
 
-  const sortedAndFiltered = useMemo(() => {
-    let filtered = cards
+  const active = rows.filter(r => r.clientStatus === 'active')
+  const missing = active.filter(r => !r.today).length
 
-    if (statusFilter !== 'all') {
-      filtered = filtered.filter(c => c.status === statusFilter)
-    }
-
-    if (search.trim()) {
-      const term = search.toLowerCase()
-      filtered = filtered.filter(c => {
-        const client = clientMap.get(c.client_id)
-        return !!client && (client.full_name ?? '').toLowerCase().includes(term)
-      })
-    }
-
-    return [...filtered].sort((a, b) => {
-      const aOrder = SEVERITY_ORDER[a.status] ?? 4
-      const bOrder = SEVERITY_ORDER[b.status] ?? 4
-      if (aOrder !== bOrder) return aOrder - bOrder
-      if (!a.last_log_at && !b.last_log_at) return 0
-      if (!a.last_log_at) return 1
-      if (!b.last_log_at) return -1
-      return new Date(b.last_log_at).getTime() - new Date(a.last_log_at).getTime()
-    })
-  }, [cards, statusFilter, search, clientMap])
-
-  function handleRefresh(updated: FlashCardData) {
-    setCards(prev => prev.map(c => (c.id === updated.id ? updated : c)))
+  function pick(next: Tab) {
+    setTab(next)
+    setSearch('')
+    setStatus('')
   }
 
-  const isTrial = subscription?.plan_name === 'trial' && !!subscription.current_period_end
+  // `action` resolves to false on failure.
+  async function run(clientId: string, okText: string, failText: string, action: () => Promise<boolean>) {
+    setBusy(b => ({ ...b, [clientId]: true }))
+    setMessage(m => ({ ...m, [clientId]: { text: '' } }))
+    let ok = false
+    try {
+      ok = await action()
+    } catch {}
+    setMessage(m => ({ ...m, [clientId]: ok ? { text: okText } : { text: failText, bad: true } }))
+    setBusy(b => ({ ...b, [clientId]: false }))
+  }
 
-  // The red/yellow/green flash-card breakdown is shown as compact counts beside
-  // the Flash Cards section (and as the cards themselves), so the KPI row keeps
-  // only the four operational numbers a coach acts on first.
-  const kpis = [
-    { label: 'Active Clients', value: String(activeCount), color: T.primary },
-    { label: 'Missing Check-ins Today', value: String(missingCheckIns), color: missingCheckIns > 0 ? T.redMid : T.onSurface },
-    { label: 'Unread Messages', value: String(unreadCount), color: unreadCount > 0 ? T.primary : T.onSurface },
-    { label: 'Adherence', value: `${adherencePct}%`, color: T.successMid },
-  ]
+  function refresh(clientId: string) {
+    run(clientId, 'Refreshed', 'Refresh failed.', async () => {
+      const { data, error } = await createSupabaseBrowserClient().rpc('refresh_flash_card', { p_client_id: clientId })
+      const updated = (data as FlashCard[] | null)?.[0]
+      if (error || !updated) return false
+      setCards(prev => [...prev.filter(c => c.client_id !== clientId), updated])
+      return true
+    })
+  }
 
-  const flashCounts = [
-    { label: 'At risk', value: stats.red, color: T.redMid },
-    { label: 'Needs attention', value: stats.yellow, color: T.amberMid },
-    { label: 'On track', value: stats.green, color: T.successMid },
-  ]
+  function saveNote(card: FlashCard, notes: string) {
+    run(card.client_id, 'Saved', 'Note not saved.', async () => {
+      const { error } = await createSupabaseBrowserClient().rpc('update_flash_card_notes', {
+        p_card_id: card.id,
+        p_notes: notes,
+      })
+      if (error) return false
+      setCards(prev => prev.map(c => (c.id === card.id ? { ...c, notes } : c)))
+      return true
+    })
+  }
 
   return (
-    <div className="page-pad">
-      {isTrial && (
-        <div
-          style={{
-            background: T.amberBg,
-            color: T.amber,
-            borderRadius: 8,
-            padding: '10px 16px',
-            marginBottom: 20,
-            fontSize: 13,
-            fontWeight: 600,
-          }}
-        >
-          Trial active — ends {new Date(subscription!.current_period_end!).toLocaleDateString()}
+    <div className={`screen ${s.screen}`}>
+      <div className="bar">
+        <div className="qtabs">
+          {TABS.map(t => (
+            <button key={t.id} type="button" aria-pressed={tab === t.id} onClick={() => pick(t.id)}>
+              {t.label}
+              <sup>{rowsFor(t.id, rows).length}</sup>
+            </button>
+          ))}
+        </div>
+        <div className={s.find}>
+          <input
+            className={s.input}
+            type="search"
+            aria-label="Search clients"
+            placeholder="Search clients"
+            value={search}
+            onChange={e => { setSearch(e.target.value); setTab('all') }}
+          />
+          <select
+            className={s.input}
+            aria-label="Filter by status"
+            value={status}
+            onChange={e => { setStatus(e.target.value); setTab('all') }}
+          >
+            <option value="">Any status</option>
+            <option value="red">At risk</option>
+            <option value="yellow">Needs attention</option>
+            <option value="green">On track</option>
+            <option value="paused">Paused</option>
+          </select>
+        </div>
+      </div>
+
+      <div className={s.line}>
+        <span>{active.length} active</span>
+        <span className={missing ? 'bad' : undefined}>{missing} not checked in today</span>
+        <span>{active.length ? Math.round(((active.length - missing) / active.length) * 100) : 0}% adherence</span>
+        <a href="/messages">{unreadCount} unread {unreadCount === 1 ? 'message' : 'messages'}</a>
+        {trialEndsAt && <span className={s.warn}>Trial ends {shortDate(trialEndsAt)}</span>}
+        {loadFailed && <span className="bad" role="alert">Some data did not load. Reload the page.</span>}
+      </div>
+
+      {shown.length > 0 && (
+        <div className="r cols">
+          <span>Client</span>
+          <span>kg</span>
+          <span>{DAYS} days</span>
+          <span className={s.wide}>Steps</span>
+          <span className={s.wide}>Logged</span>
+          <span className={s.wide}>Question</span>
+          <span />
         </div>
       )}
 
-      <div style={{ marginBottom: 20 }}>
-        <h1 style={{ fontFamily: font.heading, fontWeight: 800, fontSize: 24, color: T.onSurface, margin: 0 }}>
-          {greeting()}{firstName(coachName) ? `, ${firstName(coachName)}` : ''}
-        </h1>
-      </div>
-
-      <div style={{ marginBottom: 16 }}>
-        <NeedsAttentionPanel items={attentionItems} />
-      </div>
-
-      <div className="kpi-strip" style={{ marginBottom: 28 }}>
-        {kpis.map(kpi => (
-          <div key={kpi.label}>
-            <div style={{ fontFamily: font.heading, fontWeight: 800, fontSize: 22, color: kpi.color, lineHeight: 1 }}>{kpi.value}</div>
-            <div style={{ fontSize: 12, fontWeight: 600, color: T.muted, marginTop: 4 }}>{kpi.label}</div>
-          </div>
-        ))}
-      </div>
-
-      <div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
-            <SectionLabel>Flash Cards</SectionLabel>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              {flashCounts.map(fc => (
-                <span
-                  key={fc.label}
-                  title={fc.label}
-                  style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12, fontWeight: 600, color: T.onSurfaceVar }}
-                >
-                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: fc.color }} />
-                  {fc.value}
-                </span>
-              ))}
-            </div>
-            <div
-              style={{
-                marginLeft: 'auto',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                background: T.white,
-                borderRadius: 8,
-                padding: '7px 12px',
-                maxWidth: 240,
-              }}
-            >
-              <Search size={15} color={T.muted} />
-              <input
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                placeholder="Search clients..."
-                style={{ border: 'none', background: 'transparent', outline: 'none', fontSize: 13, color: T.onSurface, fontFamily: font.body, width: '100%' }}
-              />
-            </div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {FILTERS.map(f => (
+      {shown.map(r => {
+        const expanded = open === r.id
+        const card = r.card
+        const draft = card ? drafts[card.id] ?? card.notes ?? '' : ''
+        const plan = planByClientId[r.id]
+        const maxSteps = Math.max(1, ...r.days.map(d => d?.steps ?? 0))
+        const steps = r.steps?.toLocaleString('en-US')
+        const msg = message[r.id]
+        return (
+          <Fragment key={r.id}>
+            <div className="r">
+              <div>
+                <a className={`${s.who} cut`} href={`/clients/${r.id}`}>{r.name}</a>
+                {r.why && <span className={`${s.why} cut ${r.rank === 0 ? 'bad' : s.warn}`} title={r.why}>{r.why}</span>}
+              </div>
+              <span>{r.kg?.toFixed(1) ?? <span className="mute">-</span>}</span>
+              <span className={s.trend}>
+                <Spark points={r.points} />
+                {r.change === null ? <span className="mute">-</span> : `${r.change > 0 ? '+' : ''}${r.change.toFixed(1)}`}
+              </span>
+              <span
+                className={`${s.wide}${r.stepsDate === today ? '' : ' mute'}`}
+                title={r.stepsDate ? shortDate(r.stepsDate) : undefined}
+              >
+                {steps ?? '-'}
+              </span>
+              <span className={s.wide}>{r.logged}/{DAYS}</span>
+              <span
+                className={`${s.question} cut mute`}
+                title={r.question ? `${shortDate(r.questionDate!)}: ${r.question}` : undefined}
+              >
+                {r.question}
+              </span>
+              <span className={s.act}>
+                <a className="b tap" href={`/messages/${r.id}`}>{r.question ? 'Reply' : 'Message'}</a>
                 <button
-                  key={f}
-                  onClick={() => setStatusFilter(f)}
-                  style={{
-                    padding: '5px 12px',
-                    borderRadius: 8,
-                    border: 'none',
-                    cursor: 'pointer',
-                    fontSize: 12,
-                    fontFamily: font.body,
-                    fontWeight: 600,
-                    transition: 'all 0.15s',
-                    background: statusFilter === f ? T.primary : T.surfaceHigh,
-                    color: statusFilter === f ? '#fff' : T.onSurfaceVar,
-                  }}
+                  type="button"
+                  className={`b ${s.more}${card?.notes ? ` ${s.noted}` : ''}`}
+                  aria-expanded={expanded}
+                  aria-label={`Details and notes for ${r.name}${card?.notes ? ' (has a note)' : ''}`}
+                  onClick={() => setOpen(expanded ? null : r.id)}
                 >
-                  {f === 'all' ? 'All' : f.charAt(0).toUpperCase() + f.slice(1)}
+                  <ChevronDown size={14} aria-hidden="true" />
                 </button>
-              ))}
+              </span>
             </div>
-          </div>
 
-          {sortedAndFiltered.length === 0 ? (
-            <Card style={{ textAlign: 'center', color: T.muted, fontSize: 13, padding: '40px 24px' }}>No clients match your filter.</Card>
-          ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))', gap: 16 }}>
-              {sortedAndFiltered.map(card => {
-                const client = clientMap.get(card.client_id)
-                const clientName = client?.full_name?.trim() || 'Unknown'
-                return (
-                  <FlashCard
-                    key={card.id}
-                    card={card}
-                    clientName={clientName}
-                    weekLogs={weekLogsByClientId[card.client_id] ?? []}
-                    plan={planByClientId[card.client_id]}
-                    onRefresh={handleRefresh}
-                    className="enter"
+            {expanded && (
+              <div className={s.detail}>
+                <div className={s.facts}>
+                  <strong>
+                    {card ? STATUS_LABEL[card.status] ?? card.status : 'No status yet'}
+                    {card?.reason && card.status !== 'green' ? `: ${card.reason}` : ''}
+                  </strong>
+                  {plan && <span className="mute">{plan.title}, week {plan.week}</span>}
+                  {r.question && <span>{shortDate(r.questionDate!)}: {r.question}</span>}
+                  <span className="mute">{r.logged}/{DAYS} days logged, {steps ?? 'no'} steps</span>
+                  <div className={s.bars} role="img" aria-label={`Check-ins and steps, last ${DAYS} days`}>
+                    {r.days.map((d, i) => (
+                      <i
+                        key={i}
+                        data-on={d ? '' : undefined}
+                        style={{ height: d?.steps ? Math.max(4, (d.steps / maxSteps) * 26) : 4 }}
+                      />
+                    ))}
+                  </div>
+                </div>
+                {card && (
+                  <textarea
+                    className={`${s.input} ${s.note}`}
+                    aria-label={`Coach notes for ${r.name}`}
+                    placeholder="Coach note"
+                    value={draft}
+                    onChange={e => setDrafts(d => ({ ...d, [card.id]: e.target.value }))}
                   />
-                )
-              })}
-            </div>
+                )}
+                <div className={s.buttons}>
+                  {card && (
+                    <button
+                      type="button"
+                      className="b main"
+                      disabled={busy[r.id] || draft === (card.notes ?? '')}
+                      onClick={() => saveNote(card, draft)}
+                    >
+                      Save note
+                    </button>
+                  )}
+                  <button type="button" className="b" disabled={busy[r.id]} onClick={() => refresh(r.id)}>
+                    {busy[r.id] ? 'Working...' : 'Refresh status'}
+                  </button>
+                  <a className="b tap" href={`/clients/${r.id}`}>Open file</a>
+                  {msg?.text && <span role="status" className={msg.bad ? 'bad' : 'mute'}>{msg.text}</span>}
+                </div>
+              </div>
+            )}
+          </Fragment>
+        )
+      })}
+
+      {shown.length === 0 && (
+        <div className="empty">
+          {rows.length === 0 ? (
+            <>No clients yet. <a href="/clients" className="b tap">Go to Clients</a></>
+          ) : term || status ? (
+            'No clients match.'
+          ) : (
+            TABS.find(t => t.id === tab)!.empty
           )}
-      </div>
+        </div>
+      )}
     </div>
   )
 }

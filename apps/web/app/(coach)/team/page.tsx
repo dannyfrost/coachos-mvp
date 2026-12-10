@@ -38,7 +38,7 @@ export default async function TeamPage() {
 
   if (staffError) {
     console.error('staff_assignments fetch error', staffError)
-    return <p style={{ padding: 24, color: '#991b1b' }}>Failed to load team.</p>
+    return <p className="empty bad">Failed to load team.</p>
   }
 
   const clientsByStaff = new Map<string, { id: string; name: string }[]>()
