@@ -20,7 +20,6 @@ import {
   Theme,
   useTheme,
   fontFamily,
-  Card,
   Btn,
   StatusWord,
   SectionLabel,
@@ -236,7 +235,7 @@ export default function ReportScreen() {
       ) : (
         <>
           {/* ── Weight (glass card, big stat + trend) ── */}
-          <Card style={styles.card}>
+          <View style={styles.card}>
             <Text style={styles.cardLabel}>Weight</Text>
             <View style={styles.bigRow}>
               <Text style={styles.bigStat}>{curWeight !== null ? curWeight.toFixed(1) : '—'}</Text>
@@ -250,23 +249,23 @@ export default function ReportScreen() {
                   <ArrowUp size={12} color={T.red} strokeWidth={2.5} accessibilityLabel="Up" />
                 )}
                 <Text style={[styles.deltaText, weightDelta > 0 && { color: T.red }]}>
-                  {Math.abs(weightDelta).toFixed(1)} kg since first log
+                  {Math.abs(weightDelta).toFixed(1)} kg over your last 14 logs
                 </Text>
               </View>
             )}
             <WeightTrendChart points={weightPoints} />
-          </Card>
+          </View>
 
           {/* ── KPIs ── */}
           <View style={styles.kpiRow}>
-            <Card style={styles.kpiCard}>
+            <View style={styles.kpiCard}>
               <Text style={styles.cardLabel}>Streak</Text>
               <View style={styles.bigRow}>
                 <Text style={styles.kpiStat}>{streak}</Text>
                 <Text style={styles.bigUnit}>{streak === 1 ? 'day' : 'days'}</Text>
               </View>
-            </Card>
-            <Card style={styles.kpiCard}>
+            </View>
+            <View style={styles.kpiCard}>
               <Text style={styles.cardLabel}>Logged this week</Text>
               <View style={styles.bigRow}>
                 <Text style={styles.kpiStat}>{loggedPct}</Text>
@@ -275,11 +274,11 @@ export default function ReportScreen() {
               <View style={styles.barBg}>
                 <View style={[styles.barFill, { width: `${loggedPct}%` }]} />
               </View>
-            </Card>
+            </View>
           </View>
 
           {/* ── Steps this week ── */}
-          <Card style={styles.card}>
+          <View style={styles.card}>
             <Text style={styles.cardLabel}>Steps this week</Text>
             <StepsBarChart points={stepsPoints.slice(-7)} />
             <View style={styles.stepsFooter}>
@@ -290,17 +289,17 @@ export default function ReportScreen() {
                 Total {weekSteps.length ? stepsTotal.toLocaleString() : '—'}
               </Text>
             </View>
-          </Card>
+          </View>
 
           {/* ── 7-Day Logging Consistency Heatmap ── */}
           <SectionLabel style={styles.sectionHeader}>CONSISTENCY</SectionLabel>
-          <Card style={styles.card}>
+          <View style={styles.card}>
             <LoggingHeatmap logs={logs} />
-          </Card>
+          </View>
 
           {/* ── Current Plan ── */}
           <SectionLabel style={styles.sectionHeader}>CURRENT PLAN</SectionLabel>
-          <Card style={styles.card}>
+          <View style={styles.card}>
             {activePlan ? (
               <>
                 <Text style={styles.planTitle}>
@@ -335,19 +334,19 @@ export default function ReportScreen() {
             ) : (
               <Text style={styles.emptyText}>No active plan assigned.</Text>
             )}
-          </Card>
+          </View>
 
           {/* ── Absence / Check-in Alerts ── */}
           <SectionLabel style={styles.sectionHeader}>
             ABSENCE / CHECK-IN ALERTS
           </SectionLabel>
           {absenceEvents.length === 0 ? (
-            <Card style={styles.card}>
+            <View style={styles.card}>
               <Text style={styles.emptyText}>No alerts on your account.</Text>
-            </Card>
+            </View>
           ) : (
             absenceEvents.map((e) => (
-              <Card key={e.id} style={[styles.card, styles.alertCard]}>
+              <View key={e.id} style={[styles.card, styles.alertCard]}>
                 <View style={styles.alertHeaderRow}>
                   <StatusWord status={e.level} />
                   <Text style={styles.alertTitle}>
@@ -360,7 +359,7 @@ export default function ReportScreen() {
                     ? ` · resolved ${fmtDate(e.resolved_at)}`
                     : ' · open'}
                 </Text>
-              </Card>
+              </View>
             ))
           )}
         </>
@@ -387,20 +386,20 @@ const makeStyles = (T: Theme) =>
     fontSize: 22,
     fontFamily: fontFamily.headingExtraBold,
     fontWeight: '800',
-    color: T.onSurface,
+    color: T.ink,
     marginBottom: 4,
   },
   subtitle: {
     fontSize: 13,
     fontFamily: fontFamily.bodyMedium,
-    color: T.muted,
+    color: T.inkSub,
     marginBottom: 16,
   },
   cardLabel: {
     fontSize: 12,
     fontFamily: fontFamily.bodyBold,
     fontWeight: '700',
-    color: T.muted,
+    color: T.inkSub,
     letterSpacing: 0.5,
     textTransform: 'uppercase',
     marginBottom: 6,
@@ -410,15 +409,15 @@ const makeStyles = (T: Theme) =>
     fontSize: 44,
     fontFamily: fontFamily.headingExtraBold,
     fontWeight: '800',
-    color: T.onSurface,
+    color: T.ink,
   },
   kpiStat: {
     fontSize: 28,
     fontFamily: fontFamily.headingExtraBold,
     fontWeight: '800',
-    color: T.onSurface,
+    color: T.ink,
   },
-  bigUnit: { fontSize: 14, fontFamily: fontFamily.bodyMedium, color: T.muted },
+  bigUnit: { fontSize: 14, fontFamily: fontFamily.bodyMedium, color: T.inkSub },
   deltaPill: {
     alignSelf: 'flex-start',
     flexDirection: 'row',
@@ -433,15 +432,15 @@ const makeStyles = (T: Theme) =>
   },
   deltaText: { fontSize: 12, fontFamily: fontFamily.bodySemiBold, fontWeight: '600', color: T.success },
   kpiRow: { flexDirection: 'row', gap: 12, marginBottom: 12 },
-  kpiCard: { flex: 1 },
+  kpiCard: { flex: 1, backgroundColor: T.sheet, borderRadius: 20, padding: 16 },
   barBg: {
     height: 4,
     borderRadius: 2,
-    backgroundColor: T.surfaceLow,
+    backgroundColor: T.track,
     overflow: 'hidden',
     marginTop: 8,
   },
-  barFill: { height: '100%', backgroundColor: T.primary, borderRadius: 2 },
+  barFill: { height: '100%', backgroundColor: T.accent, borderRadius: 2 },
   stepsFooter: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 },
   loadingIndicator: {
     marginTop: 40,
@@ -463,6 +462,9 @@ const makeStyles = (T: Theme) =>
   },
   card: {
     marginBottom: 12,
+    backgroundColor: T.sheet,
+    borderRadius: 20,
+    padding: 16,
   },
   alertCard: {
     marginBottom: 10,
@@ -476,24 +478,24 @@ const makeStyles = (T: Theme) =>
     fontSize: 14,
     fontFamily: fontFamily.headingBold,
     fontWeight: '700',
-    color: T.onSurface,
+    color: T.ink,
     textTransform: 'capitalize',
   },
   emptyText: {
     fontSize: 13,
     fontFamily: fontFamily.bodyRegular,
-    color: T.muted,
+    color: T.inkSub,
   },
   planTitle: {
     fontSize: 15,
     fontFamily: fontFamily.headingBold,
     fontWeight: '700',
-    color: T.onSurface,
+    color: T.ink,
   },
   planMeta: {
     fontSize: 12,
     fontFamily: fontFamily.bodyMedium,
-    color: T.onSurfaceVar,
+    color: T.inkSub,
     marginTop: 4,
   },
   planFileSection: {
