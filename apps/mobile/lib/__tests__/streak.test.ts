@@ -1,4 +1,4 @@
-import { fetchStreak, STREAK_LOOKBACK_LOGS, submittedLogDates } from '../streak';
+import { weekDots, fetchStreak, STREAK_LOOKBACK_LOGS, submittedLogDates } from '../streak';
 
 const row = (log_date: string, weight: number | null = 72, questions: string | null = null) => ({ log_date, weight, questions });
 
@@ -49,5 +49,22 @@ describe('fetchStreak', () => {
   it('returns null on a read error', async () => {
     const { client } = fakeClient({ data: null, error: { message: 'x' } });
     expect(await fetchStreak(client, 'u1', '2026-12-08')).toBeNull();
+  });
+});
+
+describe('weekDots', () => {
+  it('returns 7 days ending today; only submitted days are marked', () => {
+    const dots = weekDots(
+      [
+        { log_date: '2026-12-09', weight: 80, questions: null },
+        { log_date: '2026-12-08', weight: null, questions: null },
+        { log_date: '2026-12-03', weight: null, questions: 'ok' },
+      ],
+      '2026-12-09'
+    );
+    expect(dots.map((d) => d.date)[0]).toBe('2026-12-03');
+    expect(dots).toHaveLength(7);
+    expect(dots.filter((d) => d.submitted).map((d) => d.date)).toEqual(['2026-12-03', '2026-12-09']);
+    expect(dots[6].isToday).toBe(true);
   });
 });

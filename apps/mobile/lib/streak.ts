@@ -29,3 +29,18 @@ export async function fetchStreak(
   if (error || !Array.isArray(data)) return null;
   return computeStreak(submittedLogDates(data as LogRow[]), todayISO);
 }
+
+export type WeekDot = { date: string; submitted: boolean; isToday: boolean };
+
+/** Last 7 calendar days ending today, oldest first, for the Menu week dots. */
+export function weekDots(rows: LogRow[], todayISO: string = getTodayISO()): WeekDot[] {
+  const done = new Set(submittedLogDates(rows));
+  const [y, m, d] = todayISO.split('-').map(Number);
+  const out: WeekDot[] = [];
+  for (let i = 6; i >= 0; i--) {
+    const dt = new Date(Date.UTC(y, m - 1, d - i));
+    const date = dt.toISOString().slice(0, 10);
+    out.push({ date, submitted: done.has(date), isToday: i === 0 });
+  }
+  return out;
+}

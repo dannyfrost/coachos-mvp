@@ -71,7 +71,7 @@ import {
   getTodayISO,
   getYesterdayISO,
 } from '../../lib/stats';
-import { fetchStreak } from '../../lib/streak';
+import { fetchStreak, weekDots, type WeekDot } from '../../lib/streak';
 import { updateTodayLog } from '../../lib/todayLog';
 import { initialStepsOcrState, reduceStepsOcrState } from '../../lib/stepsOcrState';
 import {
@@ -94,6 +94,7 @@ import { weightSubmitError } from '../../lib/weightEvidence';
 import { isDailyLogSubmitted } from '../../lib/dailyLogReminders';
 import { cancelDailyLogReminders, useDailyLogReminder } from '../../lib/useDailyLogReminder';
 import CompletionRing from '../../components/CompletionRing';
+import StreakHero from '../../components/StreakHero';
 import WeightCaptureCamera from '../../components/WeightCaptureCamera';
 
 const MEAL_OPTIONS = MEAL_TYPE_ORDER;
@@ -211,6 +212,7 @@ export default function HomeScreen() {
   const [todayLog, setTodayLog] = useState<DailyLogRow | null>(null);
   const [yesterdayLog, setYesterdayLog] = useState<DailyLogRow | null>(null);
   const [streak, setStreak] = useState(0);
+  const [weekDotsData, setWeekDotsData] = useState<WeekDot[]>(() => weekDots([]));
   // Separate from todayLog, which a failed refetch nulls: that must not re-arm today's reminder.
   const [submittedDay, setSubmittedDay] = useState<string | null | undefined>(undefined);
   useDailyLogReminder(submittedDay);
@@ -478,6 +480,7 @@ export default function HomeScreen() {
       setTodayLog(todayRow);
       if (!logsResult.error) setSubmittedDay(isDailyLogSubmitted(todayRow) ? todayISO : null);
       setYesterdayLog(yesterdayRow);
+      if (!logsResult.error) setWeekDotsData(weekDots(allLogs, todayISO));
 
       void fetchStreak(supabase, uid, todayISO).then((n) => {
         if (n !== null) setStreak(n);
@@ -1701,52 +1704,19 @@ export default function HomeScreen() {
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={T.primary} />
         }
       >
-        {/* ── Greeting Header ── */}
-        <LinearGradient
-          colors={greetGradColors}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 0, y: 1 }}
-          style={styles.greetingHeader}
-        >
-          <View style={styles.greetingLeft}>
-            <Text style={styles.greetingSub}>{greetingText}</Text>
-            <Text style={styles.greetingName}>{clientFirstName}</Text>
-            <Text style={styles.greetingDate}>{todayFormattedDate}</Text>
-            {statusKey !== null && (
-              <StatusWord status={statusKey} style={styles.statusWord} />
-            )}
-          </View>
-          <View style={styles.greetingRight}>
-            <TouchableOpacity
-              onPress={() => router.push('/messages')}
-              accessibilityRole="button"
-              accessibilityLabel={
-                unreadCount > 0
-                  ? `View messages, ${unreadCount} unread`
-                  : 'View messages'
-              }
-              style={styles.topMessageBtn}
-            >
-              <Avatar
-                initials={clientFullName ? initialsOf(clientFullName) : 'ME'}
-                size={40}
-              />
-              {unreadCount > 0 && (
-                <View style={styles.unreadBadge}>
-                  <Text style={styles.unreadBadgeText}>
-                    {unreadCount > 9 ? '9+' : unreadCount}
-                  </Text>
-                </View>
-              )}
-            </TouchableOpacity>
-            <View style={styles.streakBadge}>
-              <IconFlame size={12} color={T.amberMid} />
-              <Text style={styles.streakBadgeText}>
-                {streak} day streak
-              </Text>
-            </View>
-          </View>
-        </LinearGradient>
+        {/* ── Streak hero: number fills gold as today's tasks complete ── */}
+        <StreakHero
+          greeting={greetingText}
+          name={clientFirstName}
+          streak={streak}
+          done={tasks.filter((t) => !t.optional && t.done).length}
+          total={tasks.filter((t) => !t.optional).length}
+          submitted={submittedDay === getTodayISO()}
+          week={weekDotsData}
+          unreadCount={unreadCount}
+          onOpenChat={() => router.push('/messages')}
+          coachInitials={coachInitials}
+        />
 
         {fetchError && (
           <View style={styles.errorBanner}>
