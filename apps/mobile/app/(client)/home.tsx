@@ -94,6 +94,7 @@ import { weightSubmitError } from '../../lib/weightEvidence';
 import { isDailyLogSubmitted } from '../../lib/dailyLogReminders';
 import { cancelDailyLogReminders, useDailyLogReminder } from '../../lib/useDailyLogReminder';
 import CompletionRing from '../../components/CompletionRing';
+import TaskTiles from '../../components/TaskTiles';
 import StreakHero from '../../components/StreakHero';
 import WeightCaptureCamera from '../../components/WeightCaptureCamera';
 
@@ -1781,184 +1782,34 @@ export default function HomeScreen() {
               </TouchableOpacity>
             )}
 
-            {nextTask && (
-              <Btn variant="primary" onPress={runNextTask} style={{ marginBottom: 14 }}>
-                {nextTask.id === 'meals' || nextTask.id === 'photo' ? 'Next: snap your meal' : `Next: ${nextTask.label.toLowerCase()}`}
-              </Btn>
-            )}
-
-            {/* ── Today's Tasks Checklist + Completion Ring ── */}
-            <Card style={styles.tasksCard}>
-              <TouchableOpacity
-                onPress={toggleCollapsed}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel={`Today's tasks, ${collapsed ? 'collapsed' : 'expanded'}. Tap to ${
-                  collapsed ? 'expand' : 'collapse'
-                }`}
-                accessibilityState={{ expanded: !collapsed }}
-                style={[
-                  styles.tasksHeaderRow,
-                  collapsed && styles.tasksHeaderRowCollapsed,
-                ]}
-              >
-                <View style={styles.tasksHeaderLeft}>
-                  <SectionLabel style={styles.taskSectionLabel}>
-                    TODAY'S TASKS
-                  </SectionLabel>
-                  {allTasksDone ? (
-                    <View style={styles.allDoneRow}>
-                      <Check size={15} color={T.successMid} strokeWidth={2.5} />
-                      <Text style={[styles.tasksSubtitle, { color: T.successMid }]}>All done!</Text>
-                    </View>
-                  ) : (
-                    <Text style={styles.tasksSubtitle}>
-                      {`${tasks.length - doneCount} task${
-                        tasks.length - doneCount !== 1 ? 's' : ''
-                      } remaining`}
-                    </Text>
-                  )}
-                </View>
-                <View style={styles.tasksHeaderRight}>
-                  <CompletionRing done={doneCount} total={tasks.length} size={72} />
-                  {collapsed ? (
-                    <ChevronDown size={18} color={T.muted} style={styles.chevronIcon} />
-                  ) : (
-                    <ChevronUp size={18} color={T.muted} style={styles.chevronIcon} />
-                  )}
-                </View>
-              </TouchableOpacity>
-
-              {!collapsed && (
-                <View style={styles.taskList}>
-                  {tasks.map((task, i) => (
-                    <PressableScale
-                      key={task.id}
-                      onPress={task.onTap}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${task.label}, ${
-                        task.done ? 'completed' : 'incomplete'
-                      }`}
-                      style={[
-                        styles.taskRow,
-                        i > 0 && styles.taskRowBorder,
-                      ]}
-                    >
-                      <View
-                        style={[
-                          styles.taskCheckbox,
-                          task.done
-                            ? styles.taskCheckboxDone
-                            : styles.taskCheckboxEmpty,
-                        ]}
-                      >
-                        {task.done && <IconCheck size={12} color={T.onPrimary} strokeWidth={2.5} />}
-                      </View>
-                      <Chip
-                        iconKey={task.iconKey}
-                        size={14}
-                        bg={task.done ? T.surfaceLow : task.chipBg}
-                        color={task.done ? T.muted : task.chipColor}
-                        chipSize={28}
-                        radius={7}
-                      />
-                      <Text
-                        style={[
-                          styles.taskLabel,
-                          task.done && styles.taskLabelDone,
-                        ]}
-                      >
-                        {task.label}
-                      </Text>
-                      {task.optional && (
-                        <View style={styles.optionalBadge}>
-                          <Text style={styles.optionalBadgeText}>optional</Text>
-                        </View>
-                      )}
-                    </PressableScale>
-                  ))}
-                </View>
-              )}
-            </Card>
-
-            {/* ── Stats Row (Weight & Steps) ── */}
-            <View style={styles.statsGrid}>
-              {/* Weight Stat Card */}
-              <Card style={styles.statCard}>
-                <View style={styles.statCardHeader}>
-                  <Text style={styles.statLabel}>WEIGHT</Text>
-                  <Chip
-                    iconKey="scale"
-                    size={12}
-                    bg={T.primaryLight}
-                    color={T.primary}
-                    chipSize={24}
-                    radius={6}
-                  />
-                </View>
-                <View style={styles.statValueRow}>
-                  <Text style={styles.statValue}>
-                    {currentWeightVal !== null
-                      ? currentWeightVal.toFixed(1)
-                      : '—'}
-                  </Text>
-                  <Text style={styles.statUnit}>kg</Text>
-                </View>
-                <Text
-                  style={[
-                    styles.statDelta,
-                    {
-                      color:
-                        weightDeltaText === 'No prev log'
-                          ? T.muted
-                          : weightDeltaIsGood
-                          ? T.successMid
-                          : T.redMid,
-                    },
-                  ]}
-                >
-                  {weightDeltaText}
-                </Text>
-              </Card>
-
-              {/* Steps Stat Card */}
-              <Card style={styles.statCard}>
-                <View style={styles.statCardHeader}>
-                  <Text style={styles.statLabel}>STEPS</Text>
-                  <Chip
-                    iconKey="steps"
-                    size={12}
-                    bg={T.successBg}
-                    color={T.success}
-                    chipSize={24}
-                    radius={6}
-                  />
-                </View>
-                <View style={styles.statValueRow}>
-                  <Text style={styles.statValue}>
-                    {currentStepsVal !== null
-                      ? currentStepsVal.toLocaleString()
-                      : '—'}
-                  </Text>
-                  <Text style={styles.statUnit}>steps</Text>
-                </View>
-                <Text
-                  style={[
-                    styles.statDelta,
-                    {
-                      color:
-                        stepsDeltaText === 'No prev log'
-                          ? T.muted
-                          : stepsDeltaIsGood
-                          ? T.successMid
-                          : T.redMid,
-                    },
-                  ]}
-                >
-                  {stepsDeltaText}
-                </Text>
-              </Card>
-            </View>
+            <TaskTiles
+              tiles={[
+                {
+                  id: 'weight',
+                  label: 'Weigh in',
+                  value: currentWeightVal !== null ? `${currentWeightVal.toFixed(1)} kg` : '—',
+                  sub: weightDone ? weightDeltaText : 'Not yet',
+                  done: weightDone,
+                  onPress: tasks[0].onTap,
+                },
+                {
+                  id: 'meals',
+                  label: 'Meals',
+                  value: mealsDone ? 'Done' : 'Open',
+                  sub: mealsDone ? 'Meals described' : 'Add in Meals',
+                  done: mealsDone,
+                  onPress: tasks[2].onTap,
+                },
+                {
+                  id: 'steps',
+                  label: 'Steps',
+                  value: currentStepsVal !== null ? currentStepsVal.toLocaleString() : '—',
+                  sub: stepsDone ? stepsDeltaText : 'Not yet',
+                  done: stepsDone,
+                  onPress: tasks[1].onTap,
+                },
+              ]}
+            />
 
             {/* ── One panel titled "Today": Steps+Weight, Weight OCR,
                 Meal budget/slices, Questions — one Card, light dividers

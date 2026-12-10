@@ -135,7 +135,9 @@ const makeStyles = (T: ReturnType<typeof useTheme>) =>
     hero: {
       backgroundColor: T.hero,
       paddingHorizontal: 22,
-      paddingTop: 28,
+      paddingTop: 72,
+      marginHorizontal: -20,
+      marginTop: -52,
       paddingBottom: 22,
       borderBottomLeftRadius: 28,
       borderBottomRightRadius: 28,
