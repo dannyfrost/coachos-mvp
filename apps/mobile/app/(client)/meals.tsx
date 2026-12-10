@@ -618,169 +618,119 @@ export default function MealsScreen() {
             const Chevron = expanded ? ChevronUp : ChevronDown;
 
             return (
-              <Card key={type} style={styles.mealCard}>
-                <View style={styles.mealRow}>
-                  {card.photoUri ? (
-                    <Image source={{ uri: card.photoUri }} style={styles.thumb} />
-                  ) : logged ? (
-                    <View accessible accessibilityLabel={`${label} photo logged`}>
-                      <LinearGradient colors={['#3a4e42', '#2a3b4a']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.thumb}>
-                        <MealIcon size={22} color={T.white} />
-                      </LinearGradient>
-                      <View style={styles.thumbBadge}>
-                        <Check size={12} color={T.screenBg} strokeWidth={3} />
-                      </View>
-                    </View>
-                  ) : (
-                    <View style={styles.thumb}>
-                      <MealIcon size={22} color={T.onSurfaceVar} />
+              <View key={type} style={styles.slot}>
+                <View style={styles.slotHead}>
+                  <View style={styles.slotIcon}>
+                    <MealIcon size={18} color={T.accent} />
+                  </View>
+                  <Text style={styles.slotTitle}>{label}</Text>
+                  {planMealBudget && <Text style={styles.slotKcal}>{planMealBudget[meal_type]} kcal</Text>}
+                  {logged && (
+                    <View style={styles.doneBadge} accessible accessibilityLabel={`${label} logged`}>
+                      <Check size={12} color={T.onAccent} strokeWidth={3} />
                     </View>
                   )}
+                </View>
+                {menu.today && <MenuLines lines={menu.today.slots[type]} />}
 
-                  <View style={{ flex: 1 }}>
-                    <TouchableOpacity
-                      onPress={() => setOpenCards((prev) => ({ ...prev, [type]: !prev[type] }))}
-                      accessibilityRole="button"
-                      accessibilityState={{ expanded }}
-                      accessibilityHint="Shows note and photo options"
-                    >
-                      <View style={styles.mealTitleRow}>
-                        <Text style={styles.mealTitle}>{label}</Text>
-                        <View style={styles.titleRight}>
-                          {planMealBudget && <Text style={styles.mealKcalBudget}>{planMealBudget[meal_type]} kcal</Text>}
-                          <Chevron size={18} color={T.muted} />
-                        </View>
-                      </View>
-                      {menu.today && <MenuLines lines={menu.today.slots[type]} />}
-                      {!expanded && !!card.savedDescription && (
-                        <Text style={styles.noteLine} numberOfLines={2}>Note: {card.savedDescription}</Text>
-                      )}
-                    </TouchableOpacity>
-
-                    <View style={styles.statusRow}>
-                      {card.saving ? (
-                        <Pulse active>
-                          <View style={styles.inline}>
-                            <ActivityIndicator color={T.primary} size="small" />
-                            <Text style={styles.noteLine}>Saving…</Text>
-                          </View>
-                        </Pulse>
-                      ) : logged ? (
-                        <View style={styles.inline}>
-                          <Check size={13} color={T.success} strokeWidth={2.5} />
-                          <Text style={styles.loggedText}>Logged · photo submitted</Text>
-                        </View>
-                      ) : !hasPhoto ? (
-                        <>
-                          <Btn variant="primary" small onPress={() => snapMeal(type)} accessibilityLabel={`Take ${label} photo and save`}>
-                            <View style={styles.inline}>
-                              <Camera size={14} color={T.onPrimary} />
-                              <Text style={styles.snapText}>Submit photo</Text>
-                            </View>
-                          </Btn>
-                          {upcoming.has(type) && (
-                            <View style={styles.inline}>
-                              <AlarmClock size={13} color={T.amber} />
-                              <Text style={styles.reminderText}>reminder {DEFAULT_REMINDER_TIMES[type]}</Text>
-                            </View>
-                          )}
-                        </>
-                      ) : (
-                        <Text style={styles.reminderText}>Photo not saved yet</Text>
-                      )}
-
-                      <Animated.View
-                        style={[
-                          styles.successRow,
-                          {
-                            opacity: animFor(type),
-                            transform: [
-                              {
-                                scale: T.reduceMotion
-                                  ? 1
-                                  : animFor(type).interpolate({
-                                      inputRange: [0, 1],
-                                      outputRange: [0.9, 1],
-                                    }),
-                              },
-                            ],
-                          },
-                        ]}
-                      >
-                        <Check size={16} color={T.success} strokeWidth={2.5} />
-                        <Text style={styles.successText}>Saved</Text>
-                      </Animated.View>
-                    </View>
-                  </View>
+                <View style={styles.slotBody}>
+                  <TextInput
+                    style={[styles.slotInput, showMutedTint && styles.inputSaved]}
+                    value={card.description}
+                    onChangeText={(v) => {
+                      setCards((prev) => ({
+                        ...prev,
+                        [type]: { ...prev[type], description: v, dirty: true, success: false, error: null },
+                      }));
+                    }}
+                    onFocus={() => setFocusedField(type)}
+                    onBlur={() => setFocusedField((f) => (f === type ? null : f))}
+                    placeholder={`What did you have for ${label.toLowerCase()}?`}
+                    placeholderTextColor={T.inkSub}
+                    multiline
+                    maxLength={1000}
+                    textAlignVertical="top"
+                    accessibilityLabel={`${label} description`}
+                  />
+                  <TouchableOpacity
+                    style={[styles.photoTile, logged && styles.photoTileDone]}
+                    onPress={() => (hasPhoto ? handlePickPhoto(type) : snapMeal(type))}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      logged ? `Edit ${label.toLowerCase()} photo` : `Take ${label.toLowerCase()} photo and save`
+                    }
+                  >
+                    {card.photoUri ? (
+                      <Image source={{ uri: card.photoUri }} style={styles.photoImg} />
+                    ) : logged ? (
+                      <>
+                        <Check size={24} color={T.onAccent} strokeWidth={3} />
+                        <Text style={[styles.photoText, { color: T.onAccent }]}>Logged</Text>
+                      </>
+                    ) : (
+                      <>
+                        <Camera size={24} color={T.accent} />
+                        <Text style={styles.photoText}>Photo</Text>
+                      </>
+                    )}
+                  </TouchableOpacity>
                 </View>
 
-                {card.error !== null && (
-                  <Text style={styles.errorText}>{card.error}</Text>
-                )}
-
-                {expanded && (
-                  <View style={styles.details}>
-                    <FieldLabel>{menu.today ? 'Note (optional)' : 'Description'}</FieldLabel>
-                    <TextInput
-                      style={[
-                        styles.input,
-                        styles.multiline,
-                        showMutedTint && styles.inputSaved,
-                      ]}
-                      value={card.description}
-                      onChangeText={(v) => {
-                        setOpenCards((prev) => ({ ...prev, [type]: true }));
-                        setCards((prev) => ({
-                          ...prev,
-                          [type]: {
-                            ...prev[type],
-                            description: v,
-                            dirty: true,
-                            success: false,
-                            error: null,
-                          },
-                        }));
-                      }}
-                      onFocus={() => setFocusedField(type)}
-                      onBlur={() => setFocusedField((f) => (f === type ? null : f))}
-                      placeholder={`What did you have for ${label.toLowerCase()}?`}
-                      placeholderTextColor={T.muted}
-                      multiline
-                      numberOfLines={3}
-                      maxLength={1000}
-                      textAlignVertical="top"
-                    />
-
-                    <View style={styles.cardActionRow}>
-                      <TouchableOpacity
-                        style={styles.editPhotoButton}
-                        onPress={() => handlePickPhoto(type)}
-                        accessibilityRole="button"
-                        accessibilityLabel={hasPhoto ? `Edit ${label.toLowerCase()} photo` : `More ${label.toLowerCase()} photo options`}
-                      >
-                        {hasPhoto && <Pencil size={15} color={T.primary} />}
-                        <Text style={styles.editPhotoButtonText}>{hasPhoto ? 'Edit photo' : 'More options'}</Text>
-                      </TouchableOpacity>
-                      <Pulse active={card.saving}>
-                        <Btn
-                          variant="primary"
-                          small
-                          onPress={() => handleSaveMeal(type)}
-                          disabled={card.saving}
-                          busy={card.saving}
-                          accessibilityLabel={`Save ${label}`}
-                        >
-                          {card.saving ? (
-                            <ActivityIndicator color={T.onPrimary} size="small" />
-                          ) : (
-                            `Save ${label}`
-                          )}
-                        </Btn>
-                      </Pulse>
+                <View style={styles.slotFoot}>
+                  {card.saving ? (
+                    <Pulse active>
+                      <View style={styles.inline}>
+                        <ActivityIndicator color={T.accent} size="small" />
+                        <Text style={styles.noteLine}>Saving…</Text>
+                      </View>
+                    </Pulse>
+                  ) : card.error !== null ? (
+                    <Text style={styles.errorText}>{card.error}</Text>
+                  ) : logged ? (
+                    <Text style={styles.loggedText}>Logged · photo submitted</Text>
+                  ) : hasPhoto ? (
+                    <Text style={styles.reminderText}>Photo not saved yet</Text>
+                  ) : upcoming.has(type) ? (
+                    <View style={styles.inline}>
+                      <AlarmClock size={13} color={T.orange} />
+                      <Text style={styles.reminderText}>reminder {DEFAULT_REMINDER_TIMES[type]}</Text>
                     </View>
-                  </View>
-                )}
-              </Card>
+                  ) : (
+                    <Text style={styles.reminderText}>Not logged yet</Text>
+                  )}
+
+                  <Animated.View
+                    style={[
+                      styles.successRow,
+                      {
+                        opacity: animFor(type),
+                        transform: [
+                          {
+                            scale: T.reduceMotion
+                              ? 1
+                              : animFor(type).interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }),
+                          },
+                        ],
+                      },
+                    ]}
+                  >
+                    <Check size={16} color={T.success} strokeWidth={2.5} />
+                    <Text style={styles.successText}>Saved</Text>
+                  </Animated.View>
+
+                  {(card.dirty || (!!card.photoUri && !card.saving)) && (
+                    <TouchableOpacity
+                      style={styles.saveBtn}
+                      onPress={() => handleSaveMeal(type)}
+                      disabled={card.saving}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Save ${label}`}
+                    >
+                      <Text style={styles.saveBtnText}>Save</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              </View>
               );
             })}
 
@@ -804,6 +754,21 @@ export default function MealsScreen() {
 
 const makeStyles = (T: Theme) =>
   StyleSheet.create({
+    slot: { backgroundColor: T.sheet, borderRadius: 20, padding: 14, marginBottom: 12 },
+    slotHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 8 },
+    slotIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: T.tile, alignItems: 'center', justifyContent: 'center' },
+    slotTitle: { flex: 1, color: T.ink, fontSize: 16, fontFamily: fontFamily.bodyBold },
+    slotKcal: { color: T.inkSub, fontSize: 12, fontFamily: fontFamily.bodyMedium },
+    doneBadge: { width: 22, height: 22, borderRadius: 11, backgroundColor: T.accent, alignItems: 'center', justifyContent: 'center' },
+    slotBody: { flexDirection: 'row', gap: 10, marginTop: 8 },
+    slotInput: { flex: 1, minHeight: 88, borderRadius: 14, padding: 12, backgroundColor: T.tile, color: T.ink, fontSize: 14, fontFamily: fontFamily.bodyMedium },
+    photoTile: { width: 88, height: 88, borderRadius: 14, backgroundColor: T.tile, alignItems: 'center', justifyContent: 'center', gap: 4, overflow: 'hidden' },
+    photoTileDone: { backgroundColor: T.accent },
+    photoImg: { width: '100%', height: '100%' },
+    photoText: { color: T.accent, fontSize: 12, fontFamily: fontFamily.bodySemiBold },
+    slotFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, minHeight: 32 },
+    saveBtn: { backgroundColor: T.accent, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 20 },
+    saveBtnText: { color: T.onAccent, fontSize: 14, fontFamily: fontFamily.bodyBold },
   container: {
     flexGrow: 1,
     padding: 18,
