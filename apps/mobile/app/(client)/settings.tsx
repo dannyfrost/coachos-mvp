@@ -19,7 +19,6 @@ import {
   Theme,
   useTheme,
   fontFamily,
-  Card,
   Btn,
   StatusWord,
   SectionLabel,
@@ -304,7 +303,7 @@ export default function SettingsScreen() {
               <Skeleton width="55%" height={20} style={{ marginTop: 12 }} />
               <Skeleton width="40%" height={14} style={{ marginTop: 8 }} />
             </View>
-            <Card style={styles.infoCard}>
+            <View style={styles.infoCard}>
               {[0, 1, 2, 3].map((i) => (
                 <Skeleton
                   key={i}
@@ -313,7 +312,7 @@ export default function SettingsScreen() {
                   style={i > 0 ? { marginTop: 16 } : undefined}
                 />
               ))}
-            </Card>
+            </View>
           </View>
         ) : (
           <>
@@ -328,7 +327,7 @@ export default function SettingsScreen() {
             </View>
 
             {/* ── Coach / Subscription ── */}
-            <Card style={styles.infoCard}>
+            <View style={styles.infoCard}>
               <PressableScale
                 style={styles.settingsRow}
                 onPress={() => router.push('/messages')}
@@ -365,7 +364,7 @@ export default function SettingsScreen() {
                   />
                 </View>
               )}
-            </Card>
+            </View>
 
             {/* ── Profile Info List (Coach, Age, Height, Conditions) ── */}
             <View style={styles.sectionHeaderRow}>
@@ -380,7 +379,7 @@ export default function SettingsScreen() {
                 </TouchableOpacity>
               )}
             </View>
-            <Card style={styles.infoCard}>
+            <View style={styles.infoCard}>
               {editingProfile ? (
                 <View style={styles.editSection}>
                   <FieldLabel>Age</FieldLabel>
@@ -508,11 +507,11 @@ export default function SettingsScreen() {
                   </View>
                 </>
               )}
-            </Card>
+            </View>
 
             {/* ── Appearance ── */}
             <SectionLabel style={styles.sectionHeader}>APPEARANCE</SectionLabel>
-            <Card style={styles.card}>
+            <View style={styles.card}>
               <View style={styles.themeSegment}>
                 {THEME_OPTIONS.map((o) => {
                   const on = pref === o.value;
@@ -533,12 +532,12 @@ export default function SettingsScreen() {
                   );
                 })}
               </View>
-            </Card>
+            </View>
 
             {/* ── Account Section (Change Password & Log Out) ── */}
             <View style={styles.accountDivider} />
             <SectionLabel style={styles.accountSectionHeader}>ACCOUNT</SectionLabel>
-            <Card style={styles.infoCard}>
+            <View style={styles.infoCard}>
               <PressableScale
                 style={styles.settingsRow}
                 onPress={() => router.push('/change-password')}
@@ -558,7 +557,7 @@ export default function SettingsScreen() {
                 </View>
                 <ChevronRight size={18} color={T.muted} />
               </PressableScale>
-            </Card>
+            </View>
 
             {/* ── Log Out Button ── */}
             <Btn
@@ -594,16 +593,26 @@ const makeStyles = (T: Theme) =>
     paddingBottom: TAB_BAR_CLEARANCE,
     backgroundColor: 'transparent',
   },
-  header: { alignItems: 'center', marginBottom: 20 },
+  header: {
+    alignItems: 'center',
+    marginBottom: 20,
+    marginHorizontal: -20,
+    marginTop: -52,
+    paddingTop: 72,
+    paddingBottom: 24,
+    backgroundColor: T.hero,
+    borderBottomLeftRadius: 28,
+    borderBottomRightRadius: 28,
+  },
   headerName: {
     fontSize: 22,
     fontFamily: fontFamily.headingExtraBold,
     fontWeight: '800',
-    color: T.onSurface,
+    color: T.onHero,
     marginTop: 12,
   },
-  headerSub: { fontSize: 13, fontFamily: fontFamily.bodyMedium, color: T.muted, marginTop: 2 },
-  rowSub: { fontSize: 12, fontFamily: fontFamily.bodyRegular, color: T.muted, marginTop: 1 },
+  headerSub: { fontSize: 13, fontFamily: fontFamily.bodyMedium, color: T.onHero, opacity: 0.8, marginTop: 2 },
+  rowSub: { fontSize: 12, fontFamily: fontFamily.bodyRegular, color: T.inkSub, marginTop: 1 },
   loadingIndicator: {
     marginTop: 40,
   },
@@ -637,7 +646,7 @@ const makeStyles = (T: Theme) =>
     fontSize: 13,
     fontFamily: fontFamily.bodySemiBold,
     fontWeight: '600',
-    color: T.primary,
+    color: T.accent,
   },
   editSection: {
     paddingVertical: 12,
@@ -666,10 +675,13 @@ const makeStyles = (T: Theme) =>
   },
   card: {
     marginBottom: 10,
+    backgroundColor: T.sheet,
+    borderRadius: 20,
+    padding: 16,
   },
   progressBarBg: {
     height: 6,
-    backgroundColor: T.surfaceLow,
+    backgroundColor: T.track,
     borderRadius: 3,
     overflow: 'hidden',
     marginBottom: 6,
@@ -679,6 +691,8 @@ const makeStyles = (T: Theme) =>
     borderRadius: 3,
   },
   infoCard: {
+    backgroundColor: T.sheet,
+    borderRadius: 20,
     paddingVertical: 4,
     paddingHorizontal: 16,
     marginBottom: 10,
@@ -696,14 +710,14 @@ const makeStyles = (T: Theme) =>
     fontSize: 11,
     fontFamily: fontFamily.bodyBold,
     fontWeight: '700',
-    color: T.muted,
+    color: T.inkSub,
     marginBottom: 2,
     letterSpacing: 0.5,
   },
   infoValue: {
     fontSize: 14,
     fontFamily: fontFamily.bodyMedium,
-    color: T.onSurface,
+    color: T.ink,
   },
   infoDivider: {
     height: 1,
@@ -719,7 +733,7 @@ const makeStyles = (T: Theme) =>
     fontSize: 14,
     fontFamily: fontFamily.bodySemiBold,
     fontWeight: '600',
-    color: T.onSurface,
+    color: T.ink,
   },
   accountDivider: {
     height: 1,
@@ -750,7 +764,7 @@ const makeStyles = (T: Theme) =>
     fontSize: 13,
     fontFamily: fontFamily.bodySemiBold,
     fontWeight: '600',
-    color: T.onSurfaceVar,
+    color: T.inkSub,
   },
   themeOptionTextOn: {
     color: T.onPrimary,
