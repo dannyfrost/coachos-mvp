@@ -1,10 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAnonServerClient, createUserClient } from '@coaching/supabase/auth-server'
 import { createServiceRoleClient } from '@coaching/supabase/server'
+import { STORAGE_PATH_REGEX } from '../../../../lib/security'
 
-const UUID_SEG = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-const FILE_SEG = '[a-zA-Z0-9._-]{1,255}'
-const PATH_REGEX = new RegExp(`^(${UUID_SEG})/(${UUID_SEG})/(${FILE_SEG})$`)
+const PATH_REGEX = STORAGE_PATH_REGEX
 
 export async function POST(req: NextRequest) {
   try {

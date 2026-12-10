@@ -50,8 +50,8 @@ export async function POST(req: NextRequest) {
 
     const content = plan.content as { file?: { path?: string }; dayMenus?: { name?: string; file?: { path?: string } }[] } | null
     const path = typeof day === 'string' ? content?.dayMenus?.find(d => d.name === day)?.file?.path : content?.file?.path
-    // The service role signs this, so the path must sit in the plan owner's folder.
-    if (typeof path !== 'string' || !path.startsWith(`${plan.coach_id}/`) || path.includes('..')) {
+    // The service role signs this, so the path must sit in the plan owner's plans folder.
+    if (typeof path !== 'string' || !path.startsWith(`${plan.coach_id}/plans/`) || path.includes('..')) {
       return NextResponse.json({ error: 'No file attached to this plan' }, { status: 404 })
     }
 

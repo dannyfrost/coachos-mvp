@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createAnonServerClient, createUserClient } from '@coaching/supabase/auth-server'
 import { createServiceRoleClient } from '@coaching/supabase/server'
 import { parseWeightKg, parseSteps } from '../../../../lib/weight-ocr-parse'
+import { STORAGE_PATH_REGEX, overLimit } from '../../../../lib/security'
 
 // Node runtime: base64 image handling needs Node, not edge.
 export const runtime = 'nodejs'
@@ -11,9 +12,7 @@ export const runtime = 'nodejs'
 export const maxDuration = 60
 
 // Same path contract as the signed-upload-url route: {coach}/{client}/{file}.
-const UUID_SEG = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-const FILE_SEG = '[a-zA-Z0-9._-]{1,255}'
-const PATH_REGEX = new RegExp(`^(${UUID_SEG})/(${UUID_SEG})/(${FILE_SEG})$`)
+const PATH_REGEX = STORAGE_PATH_REGEX
 
 // ML Kit (on-device) genuinely can't read seven-segment scale LCD/LED digits
 // (it drops the sparse "7" glyph), so the number is read server-side by a
@@ -98,8 +97,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'OCR not configured' }, { status: 500 })
     }
 
-    // Download the uploaded photo via service role (bypasses RLS on storage).
     const serviceClient = createServiceRoleClient()
+    // Each read spends the Gemini key.
+    if (await overLimit(serviceClient, `ocr:${user.id}`, 60, 3600)) {
+      return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
+    }
+
+    // Download the uploaded photo via service role (bypasses RLS on storage).
     const { data: blob, error: dlError } = await serviceClient.storage
       .from('tenant-media')
       .download(rawPath)

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createAnonServerClient, createUserClient } from '@coaching/supabase/auth-server'
+import { EXPO_TOKEN_REGEX } from '../../../../lib/security'
 
 const ALLOWED_PLATFORMS = ['ios', 'android'] as const
 type PlatformType = (typeof ALLOWED_PLATFORMS)[number]
@@ -52,7 +53,7 @@ export async function POST(req: NextRequest) {
     const rawToken = (body as Record<string, unknown>)?.expo_push_token
     const rawPlatform = (body as Record<string, unknown>)?.platform
 
-    if (typeof rawToken !== 'string' || !rawToken.trim()) {
+    if (typeof rawToken !== 'string' || !EXPO_TOKEN_REGEX.test(rawToken.trim())) {
       return NextResponse.json(
         { error: 'expo_push_token is required' },
         { status: 400 }

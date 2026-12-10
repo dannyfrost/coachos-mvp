@@ -1,17 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceRoleClient } from '@coaching/supabase/server'
+import { bearerMatches } from '../../../../lib/security'
 
 // Shared by GET (Vercel Cron invokes with GET + auto Bearer CRON_SECRET)
 // and POST (manual trigger).
 async function handleReminderRequest(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET
   const authHeader = req.headers.get('authorization')
-  if (
-    !cronSecret ||
-    !authHeader ||
-    !authHeader.startsWith('Bearer ') ||
-    authHeader.slice(7) !== cronSecret
-  ) {
+  if (!bearerMatches(authHeader, cronSecret)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 

@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceRoleClient } from '@coaching/supabase/server'
 import { sendMessageDigestEmail } from '../../../../lib/email/send-message-digest-email'
+import { bearerMatches } from '../../../../lib/security'
 
 // Shared by GET (Vercel Cron invokes with GET + auto Bearer CRON_SECRET)
 // and POST (manual recovery). Mirrors the other cron routes' auth pattern.
 async function handleDigest(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET
   const authHeader = req.headers.get('authorization')
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+  if (!bearerMatches(authHeader, cronSecret)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 

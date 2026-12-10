@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceRoleClient } from '@coaching/supabase/server'
 import { createAnonServerClient, createUserClient } from '@coaching/supabase/auth-server'
+import { overLimit } from '../../../../lib/security'
 
 export async function POST(req: NextRequest) {
   try {
@@ -80,18 +81,17 @@ export async function POST(req: NextRequest) {
     }
 
     const serviceClient = createServiceRoleClient()
+    if (await overLimit(serviceClient, `staff-invite:${user.id}`, 30, 3600)) {
+      return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
+    }
 
     const { data: authData, error: inviteError } = await serviceClient.auth.admin.inviteUserByEmail(email)
 
     if (inviteError) {
-      const msg = inviteError.message ?? ''
-      if (msg.includes('already been registered') || msg.includes('already registered')) {
-        return NextResponse.json({ error: 'Email already in use' }, { status: 409 })
-      }
-      return NextResponse.json({ error: 'Failed to invite staff member' }, { status: 422 })
+      return NextResponse.json({ error: 'Could not invite this email address' }, { status: 422 })
     }
     if (!authData.user) {
-      return NextResponse.json({ error: 'Failed to invite staff member' }, { status: 422 })
+      return NextResponse.json({ error: 'Could not invite this email address' }, { status: 422 })
     }
 
     const userId = authData.user.id

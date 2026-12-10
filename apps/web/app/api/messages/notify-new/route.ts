@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import * as webpush from 'web-push'
 import { createServiceRoleClient } from '@coaching/supabase/server'
 import { sendNewMessageEmail } from '../../../../lib/email/send-new-message-email'
+import { bearerMatches, isAllowedPushEndpoint } from '../../../../lib/security'
 
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
 const UUID_REGEX = new RegExp(`^${UUID}$`, 'i')
@@ -10,12 +11,7 @@ export async function POST(req: NextRequest) {
   try {
     const webhookSecret = process.env.MESSAGE_WEBHOOK_SECRET
     const authHeader = req.headers.get('authorization')
-    if (
-      !webhookSecret ||
-      !authHeader ||
-      !authHeader.startsWith('Bearer ') ||
-      authHeader.slice(7) !== webhookSecret
-    ) {
+    if (!bearerMatches(authHeader, webhookSecret)) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
     }
 
@@ -104,6 +100,7 @@ export async function POST(req: NextRequest) {
         })
 
         for (const sub of subs ?? []) {
+          if (!isAllowedPushEndpoint(sub.endpoint)) continue
           try {
             await webpush.sendNotification(
               {

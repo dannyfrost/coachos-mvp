@@ -241,6 +241,11 @@ export default function SettingsScreen() {
     setLoggingOut(true);
     try {
       const supabase = createMobileSupabaseClient();
+      // Stop this phone receiving this account's pushes. Must run while signed in.
+      const { data } = await supabase.auth.getSession();
+      if (data.session) {
+        await supabase.from('push_tokens').delete().eq('user_id', data.session.user.id);
+      }
       await supabase.auth.signOut();
       router.replace('/login');
     } catch {

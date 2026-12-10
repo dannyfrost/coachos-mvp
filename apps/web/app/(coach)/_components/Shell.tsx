@@ -188,6 +188,11 @@ export function Shell({
 
   async function handleSignOut() {
     const supabase = createSupabaseBrowserClient()
+    // Stop this browser receiving this account's pushes; never block sign-out.
+    try {
+      const registration = await navigator.serviceWorker?.getRegistration()
+      await (await registration?.pushManager.getSubscription())?.unsubscribe()
+    } catch {}
     await supabase.auth.signOut()
     router.push('/login')
     router.refresh()

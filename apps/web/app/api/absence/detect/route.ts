@@ -3,18 +3,14 @@ import { createServiceRoleClient } from '@coaching/supabase/server'
 import { sendAbsenceAlertEmail } from '../../../../lib/email/send-absence-alert-email'
 import { levelForDaysAbsent } from '../../../../lib/absence-detection'
 import { daysBetween } from '../../../../lib/flash-card-logic'
+import { bearerMatches } from '../../../../lib/security'
 
 // Shared by GET (Vercel Cron invokes with GET + auto Bearer CRON_SECRET)
 // and POST (manual recovery). Mirrors /api/flash-cards/compute's auth pattern.
 async function handleDetectRequest(req: NextRequest) {
   const cronSecret = process.env.CRON_SECRET
   const authHeader = req.headers.get('authorization')
-  if (
-    !cronSecret ||
-    !authHeader ||
-    !authHeader.startsWith('Bearer ') ||
-    authHeader.slice(7) !== cronSecret
-  ) {
+  if (!bearerMatches(authHeader, cronSecret)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 

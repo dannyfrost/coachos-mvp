@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createServiceRoleClient } from '@coaching/supabase/server'
 import { validateSignupBody, extractInviteCode, checkInviteCode } from '../../../lib/signup-validation'
+import { overLimit, clientIp } from '../../../lib/security'
 
 export async function POST(req: NextRequest) {
   let body: unknown
@@ -10,7 +11,12 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
   }
 
-  // T1-21 invitation gate. Must run before any Supabase Auth or database
+  // Slows down guessing of the invite code.
+  if (await overLimit(createServiceRoleClient(), `signup:${clientIp(req.headers)}`, 10, 3600)) {
+    return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
+  }
+
+  // T1-21 invitation gate. Must run before any Supabase Auth or account
   // operation. Fails closed when SIGNUP_INVITE_CODE is not configured.
   // The code is server-only: never logged, never echoed in any response.
   const expectedCode = process.env.SIGNUP_INVITE_CODE

@@ -1,3 +1,5 @@
+import { secretEquals } from './security'
+
 export interface SignupBody {
   email: string
   password: string
@@ -48,5 +50,5 @@ export function extractInviteCode(raw: unknown): string {
 
 /** T1-21 invitation gate: fails closed when no code is configured server-side. */
 export function checkInviteCode(suppliedCode: string, expectedCode: string | undefined): boolean {
-  return !!expectedCode && suppliedCode === expectedCode
+  return secretEquals(suppliedCode, expectedCode)
 }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createHash } from 'crypto'
 import { createServiceRoleClient } from '@coaching/supabase/server'
 import { createAnonServerClient } from '@coaching/supabase/auth-server'
+import { overLimit, clientIp } from '../../../../lib/security'
 
 export async function POST(req: NextRequest) {
   try {
@@ -34,6 +35,9 @@ export async function POST(req: NextRequest) {
     const tokenHash = createHash('sha256').update(token).digest('hex')
 
     const serviceClient = createServiceRoleClient()
+    if (await overLimit(serviceClient, `activate:${clientIp(req.headers)}`, 100, 900)) {
+      return NextResponse.json({ error: 'Too many requests' }, { status: 429 })
+    }
 
     // Token lookup
     const { data: clientRow, error: clientLookupError } = await serviceClient

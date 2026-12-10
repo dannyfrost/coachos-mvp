@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { createAnonServerClient, createUserClient } from '@coaching/supabase/auth-server'
+import { createAnonServerClient } from '@coaching/supabase/auth-server'
+import { createServiceRoleClient } from '@coaching/supabase/server'
+import { isAllowedPushEndpoint, canClaimSubscription } from '../../../../lib/security'
 
 export async function POST(req: NextRequest) {
   try {
@@ -37,13 +39,26 @@ export async function POST(req: NextRequest) {
       typeof p256dh !== 'string' ||
       !p256dh ||
       typeof auth !== 'string' ||
-      !auth
+      !auth ||
+      !isAllowedPushEndpoint(endpoint)
     ) {
       return NextResponse.json({ error: 'Invalid subscription' }, { status: 400 })
     }
 
-    // 4. Upsert via user client so RLS insert check (user_id = auth.uid()) passes
-    const db = createUserClient(token)
+    // 4. Service role: a browser that changes accounts keeps its endpoint, and
+    // the row must move to the caller instead of staying with the old user.
+    const db = createServiceRoleClient()
+    const { data: existing, error: lookupError } = await db
+      .from('push_subscriptions')
+      .select('user_id, p256dh, auth')
+      .eq('endpoint', endpoint)
+      .maybeSingle()
+    if (lookupError) {
+      return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
+    }
+    if (!canClaimSubscription(existing, { user_id: user.id, p256dh, auth })) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+    }
     const { error: upsertError } = await db
       .from('push_subscriptions')
       .upsert(
