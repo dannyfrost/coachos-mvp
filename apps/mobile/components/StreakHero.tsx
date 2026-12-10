@@ -1,64 +1,62 @@
 import React, { useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
-import { Canvas, Group, Rect, Text as SkText, matchFont } from '@shopify/react-native-skia';
-import {
-  Easing,
-  useDerivedValue,
-  useSharedValue,
-  withTiming,
-} from 'react-native-reanimated';
+import { Canvas, Group, Text as SkText, matchFont } from '@shopify/react-native-skia';
+import { Easing, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme, fontFamily } from '../lib/design-system';
 import type { WeekDot } from '../lib/streak';
 
-const FONT_SIZE = 120;
-const CANVAS_H = 124;
+const FONT_SIZE = 140;
+const CANVAS_H = 118;
 const FILL_MS = 700;
 const FILL_EASE = Easing.bezier(0.2, 0.8, 0.2, 1);
 const DAY_LETTERS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 
 type Props = {
-  greeting: string;
-  name: string;
+  date: string;
+  /** "Sami, on track" */
+  title: string;
   streak: number;
-  /** Required tasks finished today (weight, steps, meals). */
-  done: number;
-  total: number;
-  submitted: boolean;
+  /** 0..1 share of the number filled gold. */
+  fill: number;
+  caption: string;
   week: WeekDot[];
+  /** Coach's latest message, or the coach's name. */
+  chatText: string;
+  coachInitials: string;
   unreadCount: number;
   onOpenChat: () => void;
-  coachInitials: string;
 };
 
 /**
- * Menu hero: the streak number fills with gold as today's tasks complete
- * (1/3, 2/3, full). Reduce Motion jumps to the new fill.
+ * Menu hero: top row with the coach chat pill, the streak number filling with
+ * gold as today's tasks complete, and the week dots. Reduce Motion jumps.
  */
 export default function StreakHero({
-  greeting,
-  name,
+  date,
+  title,
   streak,
-  done,
-  total,
-  submitted,
+  fill: pct,
+  caption,
   week,
+  chatText,
+  coachInitials,
   unreadCount,
   onOpenChat,
-  coachInitials,
 }: Props) {
   const T = useTheme();
+  const insets = useSafeAreaInsets();
   const styles = useMemo(() => makeStyles(T), [T]);
 
   const label = String(streak);
   const font = useMemo(
-    () => matchFont({ fontFamily: Platform.select({ ios: 'Helvetica', default: 'sans-serif' }) as string, fontSize: FONT_SIZE, fontWeight: '800' }),
+    () => matchFont({ fontFamily: Platform.select({ ios: 'Helvetica', default: 'sans-serif-condensed' }) as string, fontSize: FONT_SIZE, fontWeight: '800' }),
     []
   );
   // Fallback width if the platform font manager returns no typeface.
-  const textW = font?.measureText?.(label)?.width || label.length * FONT_SIZE * 0.6;
-  const canvasW = Math.max(textW + 8, 80);
+  const textW = font?.measureText?.(label)?.width || label.length * FONT_SIZE * 0.55;
+  const canvasW = Math.ceil(textW + 16);
 
-  const pct = total > 0 ? Math.min(1, done / total) : 0;
   const fill = useSharedValue(pct);
   useEffect(() => {
     if (T.reduceMotion) fill.value = pct;
@@ -71,65 +69,54 @@ export default function StreakHero({
     return { x: 0, y: CANVAS_H - h, width: canvasW, height: h };
   });
 
-  const nextDay = streak + 1;
-  const caption = submitted
-    ? 'day streak. Today is logged.'
-    : done >= total && total > 0
-    ? `Submit today's log to make it day ${nextDay}`
-    : `${total - done} of ${total} to go. Submit to make it day ${nextDay}`;
-
   return (
-    <View style={styles.hero} accessibilityLabel={`${streak} day streak. ${caption}`}>
+    <View style={[styles.hero, { paddingTop: insets.top + 12 }]}>
+      {/* Keeps pull-to-refresh bounce the hero colour. */}
+      <View style={styles.overscroll} />
       <View style={styles.topRow}>
-        <View>
-          <Text style={styles.greet}>{greeting}</Text>
-          <Text style={styles.name}>{name}</Text>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.date}>{date}</Text>
+          <Text style={styles.title} numberOfLines={1}>{title}</Text>
         </View>
         <TouchableOpacity
           onPress={onOpenChat}
           accessibilityRole="button"
           accessibilityLabel={unreadCount > 0 ? `Open chat, ${unreadCount} unread` : 'Open chat'}
-          style={styles.coachBtn}
+          style={styles.chatBtn}
         >
-          <Text style={styles.coachInitials}>{coachInitials}</Text>
-          {unreadCount > 0 && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
-            </View>
-          )}
+          <View style={styles.avatar}>
+            <Text style={styles.initials}>{coachInitials}</Text>
+            {unreadCount > 0 && <View style={styles.unread} />}
+          </View>
+          <Text style={styles.chatText} numberOfLines={1}>{chatText}</Text>
         </TouchableOpacity>
       </View>
 
-      <View style={{ width: canvasW, height: CANVAS_H }}>
+      <View style={styles.center} accessible accessibilityLabel={`${streak} day streak. ${caption}`}>
         <Canvas style={{ width: canvasW, height: CANVAS_H }}>
           {font ? (
-          <>
-          <SkText x={0} y={CANVAS_H - 12} text={label} font={font} color={T.track} />
-          <Group clip={clip}>
-            <SkText x={0} y={CANVAS_H - 12} text={label} font={font} color={T.gold} />
-          </Group>
-          </>
+            <>
+              <SkText x={8} y={CANVAS_H - 8} text={label} font={font} color="rgba(255,255,255,0.2)" />
+              <Group clip={clip}>
+                <SkText x={8} y={CANVAS_H - 8} text={label} font={font} color={T.gold} />
+              </Group>
+            </>
           ) : null}
         </Canvas>
+        <Text style={styles.caption}>{caption}</Text>
       </View>
-      <Text style={styles.caption}>{caption}</Text>
 
-      <View style={styles.dots}>
-        {week.map((d) => {
-          const letter = DAY_LETTERS[new Date(`${d.date}T00:00:00Z`).getUTCDay()];
-          return (
-            <View key={d.date} style={styles.dotCol}>
-              <View
-                style={[
-                  styles.dot,
-                  d.submitted && styles.dotOn,
-                  d.isToday && !d.submitted && styles.dotToday,
-                ]}
-              />
-              <Text style={[styles.dotLetter, d.isToday && styles.dotLetterToday]}>{letter}</Text>
-            </View>
-          );
-        })}
+      <View style={styles.week}>
+        {week.map((d) => (
+          <View
+            key={d.date}
+            style={[styles.day, d.isToday && styles.dayToday, d.submitted && styles.dayOn]}
+          >
+            <Text style={[styles.dayLetter, d.submitted && styles.dayLetterOn]}>
+              {DAY_LETTERS[new Date(`${d.date}T00:00:00Z`).getUTCDay()]}
+            </Text>
+          </View>
+        ))}
       </View>
     </View>
   );
@@ -137,48 +124,51 @@ export default function StreakHero({
 
 const makeStyles = (T: ReturnType<typeof useTheme>) =>
   StyleSheet.create({
-    hero: {
-      backgroundColor: T.hero,
-      paddingHorizontal: 22,
-      paddingTop: 72,
-      marginHorizontal: -20,
-      marginTop: -52,
-      paddingBottom: 22,
-      borderBottomLeftRadius: 28,
-      borderBottomRightRadius: 28,
-      marginBottom: 14,
-    },
-    topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-    greet: { color: T.onHero, opacity: 0.7, fontSize: 13, fontFamily: fontFamily.bodyMedium },
-    name: { color: T.onHero, fontSize: 22, fontFamily: fontFamily.bodyBold },
-    coachBtn: {
-      width: 44,
-      height: 44,
-      borderRadius: 22,
-      backgroundColor: T.gold,
+    hero: { backgroundColor: T.hero, paddingHorizontal: 20, paddingBottom: 14 },
+    overscroll: { position: 'absolute', top: -600, left: 0, right: 0, height: 600, backgroundColor: T.hero },
+    topRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+    date: { color: T.onHero, opacity: 0.85, fontSize: 12, fontFamily: fontFamily.bodySemiBold },
+    title: { color: T.onHero, fontSize: 17, fontFamily: fontFamily.bodyBold },
+    chatBtn: {
+      flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
+      gap: 8,
+      maxWidth: 170,
+      minHeight: 44,
+      paddingVertical: 5,
+      paddingLeft: 5,
+      paddingRight: 12,
+      borderRadius: 99,
+      backgroundColor: 'rgba(255,255,255,0.12)',
     },
-    coachInitials: { color: T.onGold, fontFamily: fontFamily.bodyBold, fontSize: 15 },
-    badge: {
+    avatar: { width: 30, height: 30, borderRadius: 15, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+    initials: { color: '#2430ff', fontSize: 12, fontFamily: fontFamily.headingExtraBold },
+    unread: {
       position: 'absolute',
-      top: -4,
-      right: -4,
-      minWidth: 18,
-      height: 18,
-      borderRadius: 9,
-      backgroundColor: T.orange,
+      top: -2,
+      right: -2,
+      width: 11,
+      height: 11,
+      borderRadius: 6,
+      backgroundColor: '#ff4a3d',
+      borderWidth: 2,
+      borderColor: T.hero,
+    },
+    chatText: { flexShrink: 1, color: T.onHero, fontSize: 12, fontFamily: fontFamily.bodyBold },
+    center: { alignItems: 'center', marginTop: 8 },
+    caption: { color: T.onHero, fontSize: 18, fontFamily: fontFamily.headingBold, textAlign: 'center', marginTop: 4 },
+    week: { flexDirection: 'row', justifyContent: 'center', gap: 9, marginTop: 12 },
+    day: {
+      width: 30,
+      height: 30,
+      borderRadius: 15,
+      borderWidth: 2,
+      borderColor: 'rgba(255,255,255,0.33)',
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: 4,
     },
-    badgeText: { color: '#fff', fontSize: 10, fontFamily: fontFamily.bodyBold },
-    caption: { color: T.onHero, opacity: 0.85, fontSize: 14, fontFamily: fontFamily.bodyMedium, marginTop: 2 },
-    dots: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 18 },
-    dotCol: { alignItems: 'center', gap: 6 },
-    dot: { width: 14, height: 14, borderRadius: 7, backgroundColor: T.track },
-    dotOn: { backgroundColor: T.gold },
-    dotToday: { backgroundColor: 'transparent', borderWidth: 2, borderColor: T.gold },
-    dotLetter: { color: T.onHero, opacity: 0.55, fontSize: 11, fontFamily: fontFamily.bodyMedium },
-    dotLetterToday: { opacity: 1 },
+    dayToday: { borderColor: '#fff', borderStyle: 'dashed' },
+    dayOn: { backgroundColor: T.gold, borderColor: T.gold, borderStyle: 'solid' },
+    dayLetter: { color: T.onHero, fontSize: 12, fontFamily: fontFamily.headingExtraBold },
+    dayLetterOn: { color: T.onGold },
   });

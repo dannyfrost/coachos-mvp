@@ -10,63 +10,34 @@ import {
   KeyboardAvoidingView,
   Platform,
   StyleSheet,
-  Image,
-  Animated,
-  LayoutAnimation,
-  UIManager,
   ActionSheetIOS,
   Alert,
   Linking,
 } from 'react-native';
-
-if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
-  UIManager.setLayoutAnimationEnabledExperimental(true);
-}
 import * as ImagePicker from 'expo-image-picker';
-import { pickPhoto } from '../../lib/pickPhoto';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
 import Reanimated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming, cancelAnimation } from 'react-native-reanimated';
-import { Camera, Check, ChevronDown, ChevronUp, Image as ImageIcon, Pencil } from 'lucide-react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { createMobileSupabaseClient } from '@coaching/supabase/mobile';
 import {
   Theme,
   useTheme,
   fontFamily,
-  Card,
-  FieldLabel,
-  SectionLabel,
-  Btn,
-  Avatar,
   initialsOf,
-  inputStyleFor,
-  cardShadow,
-  translucentCardShadow,
-  StatusWord,
   TAB_BAR_CLEARANCE,
 } from '../../lib/design-system';
-import { SkeletonGroup, Pulse } from '../../components/Skeleton';
-import { PressableScale } from '../../components/PressableScale';
-import { selection, notify, Haptics } from '../../lib/haptics';
+import { SkeletonGroup } from '../../components/Skeleton';
+import { notify, Haptics } from '../../lib/haptics';
 import {
-  MEAL_TYPE_ORDER,
   MealType,
   PlanMealBudget,
   computeKcalLeft,
-  sittingSliceState,
   parsePlanMealBudget,
   mealKcalMap,
   mealCap,
 } from '../../lib/mealBudget';
 import { rowSlot } from '../../lib/mealSlots';
-import {
-  Chip,
-  IconFlame,
-  IconCheck,
-  IconKey,
-} from '../../lib/icons';
 import {
   getTodayISO,
   getYesterdayISO,
@@ -93,27 +64,12 @@ import {
 import { weightSubmitError } from '../../lib/weightEvidence';
 import { isDailyLogSubmitted } from '../../lib/dailyLogReminders';
 import { cancelDailyLogReminders, useDailyLogReminder } from '../../lib/useDailyLogReminder';
-import CompletionRing from '../../components/CompletionRing';
 import BlockedBanner from '../../components/BlockedBanner';
 import PerfectDay from '../../components/PerfectDay';
 import { blockedMessage } from '../../lib/submitBlock';
 import TaskTiles from '../../components/TaskTiles';
 import StreakHero from '../../components/StreakHero';
 import WeightCaptureCamera from '../../components/WeightCaptureCamera';
-
-const MEAL_OPTIONS = MEAL_TYPE_ORDER;
-
-type MealEntryState = {
-  description: string;
-  // Server-confirmed description, set only from loadData's meal_entries
-  // query and after a successful save — never on keystrokes. loggedMealTypes
-  // below is derived from this, not `description`, so a sitting's slice only
-  // fills (and kcal-left only drops) once the save actually persists.
-  savedDescription: string;
-  photoUri: string | null;
-  photoKey: string | null;
-  existingPhotoKey: string | null;
-};
 
 type DailyLogRow = {
   client_id: string;
@@ -148,29 +104,16 @@ type TodayLogArgs = {
 
 const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL ?? '';
 
-// Maps account/subscription status onto a single StatusWord key (see
-// lib/design-system.tsx's BADGE_MAP). Spec: "Status = one underlined word
-// under the date. No paragraph banner." — 'green' (label "On Track") is the
-// default healthy state; problem states take priority over it. Returns null
-// while userStatus hasn't loaded yet (or failed to load) — callers must
-// render nothing rather than pass null into StatusWord, since "On Track" is
-// a specific, potentially wrong claim, not a safe default for "unknown".
-function getStatusKey(
+// Word after the client's name. Null until the status loads: "on track" is a
+// claim, not a safe default for "unknown".
+function getStatusWord(
   userStatus: UserStatus | null,
   subStatus: SubStatus | null,
 ): string | null {
   if (!userStatus) return null;
-  if (userStatus === 'paused') return 'paused';
-  if (
-    userStatus === 'deactivated' ||
-    userStatus === 'suspended' ||
-    userStatus === 'banned'
-  ) {
-    return userStatus;
-  }
-  if (userStatus === 'pending') return 'pending';
+  if (userStatus !== 'active') return userStatus;
   if (subStatus === 'expired' || subStatus === 'overdue') return subStatus;
-  return 'green';
+  return 'on track';
 }
 
 function isSubmitBlocked(
@@ -187,15 +130,6 @@ function isSubmitBlocked(
     return true;
   if (subStatus === 'expired' || subStatus === 'overdue') return true;
   return false;
-}
-
-function fmtMessageTime(iso: string): string {
-  try {
-    const d = new Date(iso);
-    return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  } catch {
-    return '';
-  }
 }
 
 export default function HomeScreen() {
@@ -279,21 +213,11 @@ export default function HomeScreen() {
   // only applies its result if it's still the latest.
   const weightOcrRunIdRef = useRef(0);
 
-  // Meal state for Today's Log quick-add
-  const [selectedMealType, setSelectedMealType] = useState<MealType | null>(null);
-  const [mealDescription, setMealDescription] = useState('');
-  const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const [photoKey, setPhotoKey] = useState<string | null>(null);
-  const [existingPhotoKey, setExistingPhotoKey] = useState<string | null>(null);
-
-  // Second snack (slot 2) is logged from the Meals tab; track its presence so
-  // home's meal/photo tasks and ring still complete when only it is logged.
-  const [snack2, setSnack2] = useState({ meal: false, photo: false });
-  const [mealEntries, setMealEntries] = useState<Record<MealType, MealEntryState>>({
-    breakfast: { description: '', savedDescription: '', photoUri: null, photoKey: null, existingPhotoKey: null },
-    lunch: { description: '', savedDescription: '', photoUri: null, photoKey: null, existingPhotoKey: null },
-    dinner: { description: '', savedDescription: '', photoUri: null, photoKey: null, existingPhotoKey: null },
-    snack: { description: '', savedDescription: '', photoUri: null, photoKey: null, existingPhotoKey: null },
+  // Home only reads meals; the Meals tab writes them.
+  const [meals, setMeals] = useState<{ described: MealType[]; any: boolean; photo: boolean }>({
+    described: [],
+    any: false,
+    photo: false,
   });
 
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -301,26 +225,13 @@ export default function HomeScreen() {
   const [showPerfect, setShowPerfect] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [unreadCount, setUnreadCount] = useState<number>(0);
-  const [mealDescriptionFocused, setMealDescriptionFocused] = useState(false);
+  // True after "Edit today's log": show the form again for a day already sent.
+  const [editing, setEditing] = useState(false);
   const [planMealBudget, setPlanMealBudget] = useState<PlanMealBudget | null>(null);
 
-  const submitSuccessAnim = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (!submitSuccess) return;
-    notify(); // success haptic paired with the "Logged" confirmation
-    submitSuccessAnim.setValue(0);
-    Animated.sequence([
-      Animated.timing(submitSuccessAnim, { toValue: 1, duration: 200, useNativeDriver: true }),
-      Animated.delay(1400),
-      Animated.timing(submitSuccessAnim, { toValue: 0, duration: 350, useNativeDriver: true }),
-    ]).start();
-  }, [submitSuccess, submitSuccessAnim]);
-
-  // Field input refs for checklist scroll / focus
-  const scrollViewRef = useRef<ScrollView>(null);
-  const weightInputRef = useRef<TextInput>(null);
-  const mealInputRef = useRef<TextInput>(null);
-  const questionsInputRef = useRef<TextInput>(null);
+    if (submitSuccess) notify(); // success haptic
+  }, [submitSuccess]);
 
   // Per-field "dirty since last load" tracker. loadData() now fires silently
   // on every tab focus (not just mount), so it must not clobber a field the
@@ -329,22 +240,6 @@ export default function HomeScreen() {
   // wasn't dirty at that moment) and after a successful submit, since the
   // submitted value becomes the new server-agreed baseline.
   const dirtyFieldsRef = useRef({ steps: false, weight: false, questions: false });
-
-  // Per-meal-type "description dirty since last load" tracker — same
-  // rationale as dirtyFieldsRef above, but keyed by meal type since
-  // mealEntries is a per-meal-type record rather than a single field.
-  // Set true in the meal description TextInput's onChangeText (for
-  // whichever meal type is currently selected); cleared after a
-  // successful save for that meal type. loadData()'s silent refetch must
-  // not clobber a meal type's live-edited `description` while it merges
-  // in fresh savedDescription/photoKey/existingPhotoKey for that same
-  // meal type.
-  const dirtyMealDescriptionRef = useRef<Record<MealType, boolean>>({
-    breakfast: false,
-    lunch: false,
-    dinner: false,
-    snack: false,
-  });
 
   const loadData = useCallback(async (opts?: { silent?: boolean }) => {
     if (!opts?.silent) setLoading(true);
@@ -538,49 +433,13 @@ export default function HomeScreen() {
       }
 
       if (mealsResult.data) {
-        const loadedMap: Record<MealType, MealEntryState> = {
-          breakfast: { description: '', savedDescription: '', photoUri: null, photoKey: null, existingPhotoKey: null },
-          lunch: { description: '', savedDescription: '', photoUri: null, photoKey: null, existingPhotoKey: null },
-          dinner: { description: '', savedDescription: '', photoUri: null, photoKey: null, existingPhotoKey: null },
-          snack: { description: '', savedDescription: '', photoUri: null, photoKey: null, existingPhotoKey: null },
-        };
-        const s2 = mealsResult.data.filter(
-          (r) => r.meal_type === 'snack' && rowSlot(r) === 2
-        );
-        setSnack2({
-          meal: s2.some((r) => (r.description ?? '').trim().length > 0),
-          photo: s2.some((r) => !!r.photo_key),
-        });
-        for (const row of mealsResult.data) {
-          const mType = row.meal_type as MealType;
-          // Slot-aware: home logs slot 1 only (Meals tab owns slot 2), so a
-          // second snack row must not overwrite slot 1. Null slot = legacy 1.
-          if (rowSlot(row) !== 1) continue;
-          if (loadedMap[mType]) {
-            loadedMap[mType] = {
-              description: row.description ?? '',
-              savedDescription: row.description ?? '',
-              photoUri: null,
-              photoKey: row.photo_key ?? null,
-              existingPhotoKey: row.photo_key ?? null,
-            };
-          }
-        }
-        // Skip overwriting `description` for any meal type the user is
-        // actively mid-edit on (see dirtyMealDescriptionRef above) — but
-        // still adopt the freshly loaded savedDescription/photoKey/
-        // existingPhotoKey for that meal type, same as a clean load.
-        setMealEntries((prev) => {
-          const merged = { ...loadedMap };
-          for (const mType of Object.keys(merged) as MealType[]) {
-            if (dirtyMealDescriptionRef.current[mType]) {
-              merged[mType] = {
-                ...merged[mType],
-                description: prev[mType].description,
-              };
-            }
-          }
-          return merged;
+        const rows = mealsResult.data;
+        const described = rows.filter((r) => (r.description ?? '').trim().length > 0);
+        setMeals({
+          // kcal-left counts slot 1 only (null slot = legacy 1); the second snack still marks the task.
+          described: described.filter((r) => rowSlot(r) === 1).map((r) => r.meal_type as MealType),
+          any: described.length > 0,
+          photo: rows.some((r) => !!r.photo_key),
         });
       }
     } catch {
@@ -1132,45 +991,6 @@ export default function HomeScreen() {
     }
   };
 
-  const handleMealTypeChange = (type: MealType | null) => {
-    if (type) selection(); // light tick when picking a sitting slice
-    setSelectedMealType(type);
-    setSubmitSuccess(false);
-    setSubmitError(null);
-
-    if (!type) {
-      setMealDescription('');
-      setPhotoUri(null);
-      setPhotoKey(null);
-      setExistingPhotoKey(null);
-    } else {
-      const entry = mealEntries[type];
-      setMealDescription(entry?.description ?? '');
-      setPhotoUri(entry?.photoUri ?? null);
-      setPhotoKey(entry?.photoKey ?? null);
-      setExistingPhotoKey(entry?.existingPhotoKey ?? null);
-    }
-  };
-
-  const handlePickPhoto = async () => {
-    const uri = await pickPhoto('Meal photo');
-    if (uri) {
-      setPhotoUri(uri);
-      setPhotoKey(null);
-      setSubmitSuccess(false);
-      if (selectedMealType) {
-        setMealEntries((prev) => ({
-          ...prev,
-          [selectedMealType]: {
-            ...prev[selectedMealType],
-            photoUri: uri,
-            photoKey: null,
-          },
-        }));
-      }
-    }
-  };
-
   const failSubmit = (message: string) => {
     setSubmitError(message);
     notify(Haptics.NotificationFeedbackType.Error);
@@ -1227,83 +1047,14 @@ export default function HomeScreen() {
       parsedWeight = w;
     }
 
-    if (mealDescription.length > 1000) {
-      failSubmit('Meal description is too long (max 1000 characters).');
-      return;
-    }
-
     if (questions.length > 2000) {
       failSubmit('Questions field is too long (max 2000 characters).');
       return;
     }
 
-    const hasMealContent =
-      mealDescription.trim().length > 0 ||
-      !!photoUri ||
-      !!photoKey ||
-      !!existingPhotoKey;
-
-    if (hasMealContent && !selectedMealType) {
-      failSubmit('Select which meal this is before saving.');
-      return;
-    }
-
     setSubmitting(true);
-    let finalPhotoKey: string | null = photoKey ?? existingPhotoKey;
 
     try {
-      if (selectedMealType && photoUri && !photoKey) {
-        if (!coachId || !userId || !session) {
-          failSubmit('Photo upload failed. Try again or remove the photo.');
-          setSubmitting(false);
-          return;
-        }
-
-        const ext = photoUri.toLowerCase().endsWith('.png') ? 'png' : 'jpeg';
-        const contentType = ext === 'png' ? 'image/png' : 'image/jpeg';
-
-        const imageBlob = await fetch(photoUri).then((r) => r.blob());
-        const size = imageBlob.size;
-
-        const filename = `${Date.now()}_${selectedMealType}.${ext}`;
-        const path = `${coachId}/${userId}/${filename}`;
-
-        const urlRes = await fetch(`${API_BASE}/api/storage/signed-upload-url`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${session.access_token}`,
-          },
-          body: JSON.stringify({ path, content_type: contentType, size }),
-        });
-
-        if (!urlRes.ok) {
-          failSubmit('Photo upload failed. Try again or remove the photo.');
-          setSubmitting(false);
-          return;
-        }
-
-        const { signed_url, path: confirmedPath } = (await urlRes.json()) as {
-          signed_url: string;
-          path: string;
-        };
-
-        const putRes = await fetch(signed_url, {
-          method: 'PUT',
-          headers: { 'Content-Type': contentType },
-          body: imageBlob,
-        });
-
-        if (!putRes.ok) {
-          failSubmit('Photo upload failed. Try again or remove the photo.');
-          setSubmitting(false);
-          return;
-        }
-
-        finalPhotoKey = confirmedPath;
-        setPhotoKey(confirmedPath);
-      }
-
       // runWeightOcr already uploaded the photo at capture to read it; reuse
       // that key so the same photo is not uploaded twice. Only fall back to
       // uploading here if there is a retained photo with no key yet (e.g. the
@@ -1376,12 +1127,8 @@ export default function HomeScreen() {
       if (questions.trim()) args.p_questions = questions.trim();
       if (finalWeightPhotoKey !== null) args.p_weight_photo_key = finalWeightPhotoKey;
 
-      let dailyLogSuccess = false;
-      let mealSuccess = false;
-
       const { error: rpcError } = await updateTodayLog(supabase, args, todayISO);
       if (!rpcError) {
-        dailyLogSuccess = true;
         if (args.p_weight !== undefined || args.p_questions) setSubmittedDay(todayISO);
         // Submitted values become the new server-agreed baseline — clear
         // dirty flags so the next silent loadData() can sync these fields
@@ -1416,75 +1163,13 @@ export default function HomeScreen() {
           setWeightOcrState((s) => reduceWeightOcrState(s, { type: 'RESET' }));
           setUploadedWeightKey(null);
         }
-      }
 
-      if (selectedMealType && userId && coachId) {
-        const { error: upsertError } = await supabase
-          .from('meal_entries')
-          .upsert(
-            {
-              client_id: userId,
-              coach_id: coachId,
-              log_date: todayISO,
-              meal_type: selectedMealType,
-              slot: 1,
-              description: mealDescription.trim() || null,
-              photo_key: finalPhotoKey,
-            },
-            { onConflict: 'client_id,log_date,meal_type,slot' }
-          );
-
-        if (!upsertError) {
-          mealSuccess = true;
-          // Submitted description becomes the new server-agreed baseline
-          // for this meal type — clear its dirty flag so the next silent
-          // loadData() can sync it again (e.g. if edited from another
-          // device), mirroring dirtyFieldsRef's clear-on-submit above.
-          dirtyMealDescriptionRef.current[selectedMealType] = false;
-          setPhotoKey(finalPhotoKey);
-          setExistingPhotoKey(finalPhotoKey);
-          setPhotoUri(null);
-          setMealEntries((prev) => ({
-            ...prev,
-            [selectedMealType]: {
-              description: mealDescription.trim(),
-              savedDescription: mealDescription.trim(),
-              photoUri: null,
-              photoKey: finalPhotoKey,
-              existingPhotoKey: finalPhotoKey,
-            },
-          }));
-        }
-      }
-
-      if (selectedMealType) {
-        if (dailyLogSuccess && mealSuccess) {
-          setSubmitSuccess(true);
-          // Refresh today log in background for summary cards
-          loadData();
-        } else if (dailyLogSuccess && !mealSuccess) {
-          failSubmit(
-            'Steps and weight saved, but the meal could not be saved. Try again.'
-          );
-        } else if (!dailyLogSuccess && mealSuccess) {
-          failSubmit(
-            'Meal saved, but steps and weight could not be saved. Try again.'
-          );
-        } else {
-          failSubmit(
-            'Could not save your log. Check your connection and try again.'
-          );
-        }
+        setSubmitSuccess(true);
+        setEditing(false);
+        // Refresh in the background; a full reload would flash the skeleton.
+        loadData({ silent: true });
       } else {
-        if (dailyLogSuccess) {
-          setSubmitSuccess(true);
-          // Refresh today log in background for summary cards
-          loadData();
-        } else {
-          failSubmit(
-            'Could not save your log. Check your connection and try again.'
-          );
-        }
+        failSubmit('Could not save your log. Check your connection and try again.');
       }
     } catch {
       failSubmit(
@@ -1495,109 +1180,16 @@ export default function HomeScreen() {
     }
   };
 
-  // ── Derived completion states for Checklist ──
+  // ── Today's three tasks ──
   const weightDone =
     (todayLog?.weight ?? null) !== null || (weight.trim().length > 0 && submitSuccess);
   const stepsDone =
     (todayLog?.steps ?? null) !== null || (steps.trim().length > 0 && submitSuccess);
+  const mealsDone = meals.any || meals.photo;
+  const kcalLeft = computeKcalLeft(meals.described, mealCap(planMealBudget), mealKcalMap(planMealBudget));
+  const doneCount = [weightDone, mealsDone, stepsDone].filter(Boolean).length;
 
-  // Which sittings are actually logged today, for the meal-budget hero + slices.
-  // `mealEntries` is server-confirmed data loaded from the `meal_entries` table
-  // (loadData's mealsResult query, keyed by today's log_date) and kept in sync
-  // locally after every successful save — it is NOT separate local/ephemeral
-  // state. Deriving loggedMealTypes from it (rather than a fresh useState, as
-  // the brief's illustrative snippet suggested) keeps this screen and the
-  // Meals tab (Task 4) reading the same underlying source of truth, since both
-  // screens query the same table. Filtering on `savedDescription` (set only
-  // on load / after a successful save, never on keystrokes — see
-  // MealEntryState) rather than the live-edited `description` field means a
-  // slice only fills — and kcal-left only drops — once a save actually
-  // persists, matching spec: "Saving or submitting a sitting fills that
-  // slice. Selected-but-not-logged sitting is outlined."
-  const loggedMealTypes: MealType[] = (Object.keys(mealEntries) as MealType[]).filter(
-    (t) => mealEntries[t].savedDescription.trim().length > 0
-  );
-  const effectiveMealCap = mealCap(planMealBudget);
-  const effectiveMealKcalMap = mealKcalMap(planMealBudget);
-  const kcalLeft = computeKcalLeft(loggedMealTypes, effectiveMealCap, effectiveMealKcalMap);
-
-  const mealsDone =
-    snack2.meal ||
-    snack2.photo ||
-    Object.values(mealEntries).some((m) => m.description.trim().length > 0) ||
-    (mealDescription.trim().length > 0 && submitSuccess);
-  const photoDone =
-    snack2.photo ||
-    Object.values(mealEntries).some(
-      (m) => !!m.photoKey || !!m.existingPhotoKey || !!m.photoUri
-    ) ||
-    !!photoKey ||
-    !!photoUri ||
-    !!existingPhotoKey;
-
-  const tasks: {
-    id: string;
-    label: string;
-    iconKey: IconKey;
-    done: boolean;
-    optional: boolean;
-    chipBg: string;
-    chipColor: string;
-    onTap: () => void;
-  }[] = [
-    {
-      id: 'weight',
-      label: 'Log Weight',
-      iconKey: 'scale',
-      done: weightDone,
-      optional: false,
-      chipBg: T.primaryLight,
-      chipColor: T.primary,
-      onTap: () => {
-        weightInputRef.current?.focus();
-      },
-    },
-    {
-      id: 'steps',
-      label: 'Log Steps',
-      iconKey: 'steps',
-      done: stepsDone,
-      optional: false,
-      chipBg: T.successBg,
-      chipColor: T.success,
-      onTap: () => {
-        // Steps is a read-only system-managed field — nothing to focus;
-        // just scroll it into view (it lives in the bottom card).
-        scrollViewRef.current?.scrollToEnd({ animated: true });
-      },
-    },
-    {
-      id: 'meals',
-      label: 'Describe Meals',
-      iconKey: 'utensils',
-      done: mealsDone,
-      optional: false,
-      chipBg: T.amberBg,
-      chipColor: T.amber,
-      onTap: () => {
-        router.navigate('/(client)/meals');
-      },
-    },
-    {
-      id: 'photo',
-      label: 'Meal Photo',
-      iconKey: 'camera',
-      done: photoDone,
-      optional: true,
-      chipBg: T.surfaceLow,
-      chipColor: T.onSurfaceVar,
-      onTap: () => {
-        router.navigate({ pathname: '/(client)/meals', params: { snap: 'next', at: String(Date.now()) } });
-      },
-    },
-  ];
-
-  const requiredAllDone = tasks.filter((t) => !t.optional).every((t) => t.done);
+  const requiredAllDone = doneCount === 3;
   const perfectShownRef = useRef<string | null>(null);
   useEffect(() => {
     // Bonus screen once per day, only right after a successful submit with all three tasks done.
@@ -1638,1395 +1230,377 @@ export default function HomeScreen() {
   }, [readyToSend, T.reduceMotion, pulse]);
   const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
 
-  const doneCount = tasks.filter((t) => t.done).length;
-  const allTasksDone = doneCount === tasks.length;
-  const nextTask = tasks.find((t) => !t.done && !t.optional) ?? tasks.find((t) => !t.done);
-  // A meal is quickest to log as a photo, so both meal tasks open the camera from the big button.
-  const runNextTask = () =>
-    nextTask && (nextTask.id === 'meals' ? tasks.find((t) => t.id === 'photo')! : nextTask).onTap();
-
-  const [collapsed, setCollapsed] = useState(true);
-  const hasUserToggledRef = useRef(false);
-
-  const toggleCollapsed = () => {
-    hasUserToggledRef.current = true;
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setCollapsed((prev) => !prev);
-  };
-
-  // Coach message preview starts as a one-line teaser — expands in place
-  // on tap instead of navigating straight to /messages, so glancing at
-  // the home screen doesn't cost two lines of vertical space by default.
-  const [coachPreviewExpanded, setCoachPreviewExpanded] = useState(false);
-  const toggleCoachPreview = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setCoachPreviewExpanded((prev) => !prev);
-  };
-
-  // Meal + Questions are logged less often than Steps/Weight — collapsed
-  // by default behind one summary row to keep the Today panel short.
-  const [todayExtrasCollapsed, setTodayExtrasCollapsed] = useState(true);
-  const toggleTodayExtras = () => {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setTodayExtrasCollapsed((prev) => !prev);
-  };
-
-  // ── Greeting calculations ──
-  const hour = new Date().getHours();
-  const greetingText =
-    hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const clientFirstName = clientFullName
-    ? clientFullName.trim().split(' ')[0]
-    : 'there';
-  const todayFormattedDate = new Date().toLocaleDateString('en-GB', {
-    weekday: 'long',
-    day: 'numeric',
-    month: 'long',
-  });
-
-  const greetGradColors =
-    T.scheme === 'dark'
-      ? ([T.primaryLight, 'rgba(10,17,29,0)'] as const)
-      : hour < 12
-      ? (['rgba(232,241,251,0.9)', 'rgba(247,249,251,0)'] as const)
-      : hour < 17
-      ? (['rgba(254,243,199,0.55)', 'rgba(247,249,251,0)'] as const)
-      : (['rgba(237,233,254,0.6)', 'rgba(247,249,251,0)'] as const);
-
-  // ── Stats row weight & steps delta calculations ──
-  const currentWeightVal =
-    todayLog?.weight ?? (weight.trim() ? parseFloat(weight) : null);
-  const yesterdayWeightVal = yesterdayLog?.weight ?? null;
-  let weightDeltaText = 'No prev log';
-  let weightDeltaIsGood = true;
-  if (currentWeightVal !== null && yesterdayWeightVal !== null) {
-    const diff = currentWeightVal - yesterdayWeightVal;
-    if (diff === 0) {
-      weightDeltaText = '0.0 kg today';
-      weightDeltaIsGood = true;
-    } else if (diff < 0) {
-      weightDeltaText = `−${Math.abs(diff).toFixed(1)} kg today`;
-      weightDeltaIsGood = true;
-    } else {
-      weightDeltaText = `+${diff.toFixed(1)} kg today`;
-      weightDeltaIsGood = false;
-    }
-  }
-
-  const currentStepsVal =
-    todayLog?.steps ?? (steps.trim() ? parseInt(steps, 10) : null);
-  const yesterdayStepsVal = yesterdayLog?.steps ?? null;
-  let stepsDeltaText = 'No prev log';
-  let stepsDeltaIsGood = true;
-  if (currentStepsVal !== null && yesterdayStepsVal !== null) {
-    const diff = currentStepsVal - yesterdayStepsVal;
-    if (diff >= 0) {
-      stepsDeltaText = `+${diff.toLocaleString()} today`;
-      stepsDeltaIsGood = true;
-    } else {
-      stepsDeltaText = `−${Math.abs(diff).toLocaleString()} today`;
-      stepsDeltaIsGood = false;
-    }
-  }
-
-  const statusKey = getStatusKey(userStatus, subStatus);
   const blocked = isSubmitBlocked(userStatus, subStatus);
+  const block = blockedMessage(userStatus, subStatus);
+  // The server row decides "sent": a steps-only save does not count as a log.
+  const sent = !blocked && !editing && submittedDay === getTodayISO();
+  // A successful read leaves the photo with status idle: typing stays open to correct it.
+  const weightTypingUnlocked =
+    weightOcrState.status === 'manual_fallback' ||
+    (weightOcrState.status === 'idle' && weightOcrState.retainedPhotoUri !== null);
+
+  const firstName = clientFullName ? clientFullName.trim().split(' ')[0] : 'there';
+  const statusWord = getStatusWord(userStatus, subStatus);
+  const title = sent ? `${firstName}, day ${streak} sent` : statusWord ? `${firstName}, ${statusWord}` : firstName;
+  const today = new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const left = 3 - doneCount;
+  const caption = blocked
+    ? block?.title ?? 'Logging is off'
+    : sent
+      ? 'Sent. See you tomorrow'
+      : submittedDay === getTodayISO()
+        ? `Editing day ${streak}`
+        : left > 0
+          ? `${left} left for day ${streak + 1}`
+          : `Submit today's log to make it day ${streak + 1}`;
+  const chatText =
+    latestMessage && latestMessage.sender_id !== userId ? latestMessage.content : coachName;
+
+  const currentWeight = todayLog?.weight ?? (weight.trim() ? parseFloat(weight) : null);
+  const currentSteps = steps.trim() ? parseInt(steps, 10) : todayLog?.steps ?? null;
+  const weightFailed = weightOcrState.status !== 'idle';
+  const stepsFailed = !blocked && !sent && (stepsSyncUnavailable || stepsSyncError);
+
+  const pressWeight = () => {
+    if (sent) setEditing(true);
+    setSubmitSuccess(false);
+    handleFromPhotoPress();
+  };
+
+  const tiles = [
+    {
+      id: 'weight',
+      label: 'Weigh in',
+      value: weightOcrBusy
+        ? 'Reading…'
+        : currentWeight !== null && Number.isFinite(currentWeight)
+          ? `${currentWeight.toFixed(1)} kg`
+          : weightFailed
+            ? 'Retake photo'
+            : 'Scale photo',
+      sub: blocked
+        ? 'Locked'
+        : weightFailed
+          ? 'Photo saved as proof'
+          : yesterdayLog?.weight != null
+            ? `Yesterday ${yesterdayLog.weight.toFixed(1)} kg`
+            : 'A photo of your scale is required',
+      done: weightDone,
+      warn: !blocked && !sent && weightFailed,
+      locked: blocked,
+      busy: weightOcrBusy,
+      onPress: pressWeight,
+    },
+    {
+      id: 'meals',
+      label: 'Meals',
+      value: kcalLeft.toLocaleString(),
+      sub: 'kcal left',
+      done: mealsDone,
+      onPress: () => router.navigate('/(client)/meals'),
+    },
+    {
+      id: 'steps',
+      label: 'Steps',
+      value: currentSteps !== null ? currentSteps.toLocaleString() : '--',
+      sub: currentSteps === null
+        ? 'not counted yet'
+        : stepsSource === 'ocr'
+          ? 'read from your photo'
+          : stepsSource === 'device_counter'
+            ? 'approx., since you opened the app'
+            : 'counted by your phone',
+      done: stepsDone,
+      warn: stepsFailed && currentSteps === null,
+      busy: stepsOcrBusy,
+      onPress: () => (stepsFailed ? handleStepsFromPhotoPress() : syncSteps(true)),
+    },
+  ];
 
   return (
-    <View style={{ flex: 1, backgroundColor: T.screenBg }}>
-      <LinearGradient
-        colors={T.washColors}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={StyleSheet.absoluteFill}
-      />
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={{ flex: 1, backgroundColor: 'transparent' }}
-      >
-      <ScrollView
-        ref={scrollViewRef}
-        contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={T.primary} />
-        }
-      >
-        {/* ── Streak hero: number fills gold as today's tasks complete ── */}
-        <StreakHero
-          greeting={greetingText}
-          name={clientFirstName}
-          streak={streak}
-          done={tasks.filter((t) => !t.optional && t.done).length}
-          total={tasks.filter((t) => !t.optional).length}
-          submitted={submittedDay === getTodayISO()}
-          week={weekDotsData}
-          unreadCount={unreadCount}
-          onOpenChat={() => router.push('/messages')}
-          coachInitials={coachInitials}
-        />
-        <PerfectDay visible={showPerfect} streak={streak} onClose={() => setShowPerfect(false)} />
+    <View style={styles.screen}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1 }}>
+        <ScrollView
+          contentContainerStyle={{ flexGrow: 1 }}
+          keyboardShouldPersistTaps="handled"
+          refreshControl={
+            <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={T.onHero} />
+          }
+        >
+          <StreakHero
+            date={today}
+            title={title}
+            streak={streak}
+            fill={blocked ? 0 : sent ? 1 : doneCount / 3}
+            caption={caption}
+            week={weekDotsData}
+            chatText={chatText}
+            coachInitials={coachInitials}
+            unreadCount={unreadCount}
+            onOpenChat={() => router.push('/messages')}
+          />
+          <PerfectDay visible={showPerfect} streak={streak} onClose={() => setShowPerfect(false)} />
 
-        {fetchError && (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorBannerText}>
-              Could not load your data. Pull to retry.
-            </Text>
-          </View>
-        )}
+          <View style={styles.sheetBack}>
+            <View style={styles.sheet}>
+              {fetchError && <BlockedBanner red body="Could not load your data. Pull to retry." />}
 
-        {loading ? (
-          <SkeletonGroup cards={3} cardHeight={150} />
-        ) : (
-          <>
-            {/* ── Coach Message Preview Card — one-line teaser by
-                default, tap to expand; expanded state opens the full
-                conversation on a second tap. ── */}
-            {latestMessage && !coachPreviewExpanded && (
-              <TouchableOpacity
-                onPress={toggleCoachPreview}
-                activeOpacity={0.85}
-                accessibilityRole="button"
-                accessibilityLabel="Coach message preview, collapsed. Tap to expand"
-                accessibilityState={{ expanded: false }}
-                style={[styles.coachCard, styles.coachCardCollapsed]}
-              >
-                <Avatar initials={coachInitials} size={28} />
-                <Text style={styles.coachTeaserText} numberOfLines={1}>
-                  <Text style={styles.coachNameText}>{coachName}: </Text>
-                  {latestMessage.content}
-                </Text>
-                <ChevronDown size={16} color={T.muted} />
-              </TouchableOpacity>
-            )}
-            {latestMessage && coachPreviewExpanded && (
-              <TouchableOpacity
-                onPress={() => router.push('/messages')}
-                activeOpacity={0.85}
-                accessibilityRole="button"
-                accessibilityLabel="Open coach conversation"
-                style={styles.coachCard}
-              >
-                <Avatar initials={coachInitials} size={36} />
-                <View style={styles.coachCardContent}>
-                  <View style={styles.coachCardHeaderRow}>
-                    <Text style={styles.coachNameText}>{coachName}</Text>
-                    <Text style={styles.coachTimeText}>
-                      {fmtMessageTime(latestMessage.created_at)}
-                    </Text>
-                  </View>
-                  <Text style={styles.coachSnippetText} numberOfLines={2}>
-                    {latestMessage.content}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  onPress={toggleCoachPreview}
-                  accessibilityRole="button"
-                  accessibilityLabel="Collapse coach message preview"
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                >
-                  <ChevronUp size={16} color={T.muted} />
-                </TouchableOpacity>
-              </TouchableOpacity>
-            )}
-
-            {blocked && !submitSuccess && (() => {
-              const m = blockedMessage(userStatus, subStatus);
-              return m ? <BlockedBanner title={m.title} body={m.body} /> : null;
-            })()}
-
-            <TaskTiles
-              tiles={[
-                {
-                  id: 'weight',
-                  label: 'Weigh in',
-                  value: currentWeightVal !== null ? `${currentWeightVal.toFixed(1)} kg` : '—',
-                  sub: weightDone ? weightDeltaText : 'Not yet',
-                  done: weightDone,
-                  onPress: tasks[0].onTap,
-                },
-                {
-                  id: 'meals',
-                  label: 'Meals',
-                  value: mealsDone ? 'Done' : 'Open',
-                  sub: mealsDone ? 'Meals described' : 'Add in Meals',
-                  done: mealsDone,
-                  onPress: tasks[2].onTap,
-                },
-                {
-                  id: 'steps',
-                  label: 'Steps',
-                  value: currentStepsVal !== null ? currentStepsVal.toLocaleString() : '—',
-                  sub: stepsDone ? stepsDeltaText : 'Not yet',
-                  done: stepsDone,
-                  onPress: tasks[1].onTap,
-                },
-              ]}
-            />
-
-            {/* ── One panel titled "Today": Steps+Weight, Weight OCR,
-                Meal budget/slices, Questions — one Card, light dividers
-                between subsections instead of separate card boundaries. ── */}
-            <Card style={styles.todayPanel}>
-              <Text style={styles.todayPanelTitle}>Today</Text>
-
-              {/* Subsection 1+2: Steps + Weight, with the Weight-OCR
-                  "From photo" control and its feedback (from-photo tag,
-                  retake banner, manual-fallback hint) inline on the
-                  weight field they belong to — COACHOS.md items 1 and 2
-                  describe these as one flowing block, not two card zones. */}
-              <View style={styles.panelSubsection}>
-              <View style={styles.formCardHeader}>
-                <Chip
-                  iconKey="scale"
-                  size={13}
-                  bg={T.primaryLight}
-                  color={T.primary}
-                  chipSize={26}
-                  radius={7}
-                />
-                <Text style={styles.formCardTitle}>STEPS &amp; WEIGHT</Text>
-              </View>
-
-              <FieldLabel>Steps</FieldLabel>
-              {/* System-managed KPI: steps come only from Health Connect
-                  (auto) or the screenshot/photo OCR fallback — never manual
-                  typing. Read-only display, so a stale or typed value can
-                  never be written. Shows a dash (never a false 0) when no
-                  reliable count has been collected yet. */}
-              <View style={styles.weightRow}>
-                <View
-                  style={[styles.input, styles.weightInput, styles.stepsDisplay, submitSuccess && styles.inputSaved]}
-                  accessibilityLabel={steps ? `Steps: ${steps}` : 'Steps not collected yet'}
-                >
-                  <Text style={steps ? styles.stepsDisplayValue : styles.stepsDisplayMuted}>
-                    {steps || '—'}
-                  </Text>
-                </View>
-              </View>
-              {steps.length > 0 &&
-                stepsOcrState.suggestedValue !== null &&
-                steps === String(stepsOcrState.suggestedValue) && (
-                  <View style={styles.fromPhotoRow}>
-                    <ImageIcon size={13} color={T.success} />
-                    <Text style={styles.fromPhotoText}>Read {steps} from photo</Text>
-                  </View>
-                )}
-
-              {/* The hardware TYPE_STEP_COUNTER fallback (stepsSource ===
-                  'device_counter') can only count from the first app-open of
-                  the day and emits nothing while the phone is still, so its
-                  value is a partial estimate, NOT today's real total. Label it
-                  as such and point to the accurate fix — a step provider feeding
-                  Health Connect — so this estimate never masquerades as the
-                  authoritative count the coach reviews. */}
-              {stepsSource === 'device_counter' && steps.length > 0 && (
-                <Text style={styles.manualFallbackHint}>
-                  Approx — counted by this phone since you opened the app, not
-                  your full day. For the real total, connect a step app (Google
-                  Fit / Samsung Health) to Health Connect.
-                </Text>
-              )}
-
-              {stepsSyncUnavailable && (
-                <Text style={styles.manualFallbackHint}>
-                  {stepsReason === 'unsupported'
-                    ? "This phone can't auto-track steps — add a photo of your step count."
-                    : stepsReason === 'permission_denied'
-                      ? 'Step access is off in Health Connect — grant it, or add a photo of your step count.'
-                      : stepsReason === 'no_data'
-                        ? 'No step source connected to Health Connect — open Health Connect and link a step app (Google Fit / Samsung Health), or add a photo of your step count.'
-                        : "Couldn't get steps from your phone — pull to refresh, or add a photo of your step count."}
-                </Text>
-              )}
-              {stepsSyncError && (
-                <View style={styles.retakeBanner}>
-                  <Text style={styles.retakeBannerText}>
-                    Couldn't get steps from your phone — pull down to try again.
-                  </Text>
-                </View>
-              )}
-
-              {/* OCR fallback — only surfaces once the primary Health
-                  Connect path has actually failed or is unavailable, per the
-                  fallback hierarchy (Health Connect -> OCR). There is no
-                  manual-typing tier, so the photo button stays available even
-                  after repeated OCR misses (manual_fallback) so the user can
-                  retry. Never shown alongside a working Health Connect sync. */}
-              {(stepsSyncUnavailable || stepsSyncError) && (
-                <TouchableOpacity
-                  onPress={handleStepsFromPhotoPress}
-                  disabled={stepsOcrBusy}
-                  accessibilityRole="button"
-                  accessibilityLabel="Read steps from a screenshot or photo"
-                  style={styles.btnOutline}
-                >
-                  {stepsOcrBusy ? (
-                    <ActivityIndicator size="small" color={T.primary} />
-                  ) : (
-                    <Text style={styles.btnOutlineText}>Read steps from a photo</Text>
-                  )}
-                </TouchableOpacity>
-              )}
-              {stepsOcrState.status === 'retake_prompt' && (
-                <View style={styles.retakeBanner}>
-                  <Text style={styles.retakeBannerText}>Couldn't read a step count from that photo — try again?</Text>
-                  <TouchableOpacity
-                    onPress={handleStepsFromPhotoPress}
-                    accessibilityRole="button"
-                    accessibilityLabel="Retake steps photo"
-                  >
-                    <Text style={styles.retakeBannerAction}>Retake</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-              {stepsOcrState.status === 'manual_fallback' && (
-                <Text style={styles.manualFallbackHint}>
-                  Couldn't read steps from your photos — try Health Connect again, or add a clearer photo.
-                </Text>
-              )}
-
-              <FieldLabel>Weight (kg)</FieldLabel>
-              {/* Weight requires a SCALE PHOTO (coaching anti-cheat proof).
-                  Typing stays locked until either a read succeeds
-                  (suggestedValue set, so the user can correct it) or
-                  WEIGHT_PHOTO_MAX_ATTEMPTS photos fail to read
-                  (manual_fallback). Before that the field is read-only and
-                  the camera is the only way forward. */}
-              {(() => {
-                const weightTypingUnlocked =
-                  weightOcrState.status === 'manual_fallback' ||
-                  weightOcrState.suggestedValue !== null;
-                return (
-              <View style={styles.weightRow}>
-                <TextInput
-                  ref={weightInputRef}
-                  style={[
-                    styles.input,
-                    styles.weightInput,
-                    { marginBottom: 0 },
-                    submitSuccess && styles.inputSaved,
-                    !weightTypingUnlocked && styles.inputLocked,
-                  ]}
-                  value={weight}
-                  editable={!submitSuccess && weightTypingUnlocked}
-                  onChangeText={(v) => {
-                    setWeight(v);
-                    dirtyFieldsRef.current.weight = true;
-                    setSubmitSuccess(false);
-                    setWeightOcrState((s) => ({ ...s, suggestedValue: null }));
-                  }}
-                  placeholder={weightTypingUnlocked ? 'e.g. 72.5' : 'Take a scale photo'}
-                  placeholderTextColor={T.muted}
-                  keyboardType="decimal-pad"
-                  returnKeyType="next"
-                />
-                <Pulse active={weightOcrBusy}>
-                <TouchableOpacity
-                  style={styles.weightCameraButton}
-                  onPress={handleFromPhotoPress}
-                  disabled={weightOcrBusy || submitSuccess}
-                  accessibilityRole="button"
-                  accessibilityLabel="Log weight from a scale photo"
-                >
-                  {weightOcrBusy ? (
-                    <ActivityIndicator size="small" color={T.primary} />
-                  ) : (
-                    <Camera size={20} color={T.primary} />
-                  )}
-                </TouchableOpacity>
-                </Pulse>
-              </View>
-                );
-              })()}
-
-              <WeightCaptureCamera
-                visible={weightCamOpen}
-                onClose={() => setWeightCamOpen(false)}
-                onCapture={(uri, w, h) => {
-                  setWeightCamOpen(false);
-                  if (w && h && (w < MIN_OCR_DIMENSION || h < MIN_OCR_DIMENSION)) {
-                    setWeightPhotoTooSmall(true);
-                    setWeightOcrState((s) =>
-                      reduceWeightOcrState(s, { type: 'OCR_FAILURE', photoUri: uri })
-                    );
-                    return;
-                  }
-                  runWeightOcr(uri);
-                }}
-              />
-
-              {weight.length > 0 &&
-                weightOcrState.suggestedValue !== null &&
-                weight === String(weightOcrState.suggestedValue) && (
-                  <View style={styles.fromPhotoRow}>
-                    <ImageIcon size={13} color={T.success} />
-                    <Text style={styles.fromPhotoText}>Read {weight} from photo — fix it if wrong</Text>
-                  </View>
-                )}
-
-              {/* No photo tried yet: make clear a photo is required. */}
-              {weightOcrState.status === 'idle' &&
-                weightOcrState.suggestedValue === null &&
-                !weightCameraDenied &&
-                !weightOcrBusy && (
-                  <Text style={styles.manualFallbackHint}>
-                    A photo of your scale is required to log your weight.
-                  </Text>
-                )}
-
-              {/* Read failed but attempts remain: keep photographing. */}
-              {weightOcrState.status === 'retry' && (
-                <View style={styles.retakeBanner}>
-                  <Text style={styles.retakeBannerText}>
-                    {weightPhotoTooSmall
-                      ? "That photo's too small to read — get closer to the display and retake"
-                      : "Couldn't read the scale"}{' '}
-                    (attempt {weightOcrState.attempt} of {WEIGHT_PHOTO_MAX_ATTEMPTS}).
-                  </Text>
-                  <TouchableOpacity
-                    onPress={handleFromPhotoPress}
-                    disabled={weightOcrBusy}
-                    accessibilityRole="button"
-                    accessibilityLabel="Retake scale photo"
-                  >
-                    <Text style={styles.retakeBannerAction}>Retake</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-
-              {/* Attempts exhausted: typing unlocked, photo still kept. */}
-              {weightOcrState.status === 'manual_fallback' && (
-                <Text style={styles.manualFallbackHint}>
-                  {`Couldn't read the scale after ${WEIGHT_PHOTO_MAX_ATTEMPTS} photos — type your weight above. Your photo is still saved as proof.`}
-                </Text>
-              )}
-
-              {/* Camera/library access denied: recovery path, NOT a bypass.
-                  Field stays locked until a photo is attached. */}
-              {weightCameraDenied && weightOcrState.status !== 'manual_fallback' && (
-                <View style={styles.retakeBanner}>
-                  <Text style={styles.retakeBannerText}>
-                    Camera access is off. A scale photo is required — enable camera
-                    or photo access in Settings, then try again.
-                  </Text>
-                  <TouchableOpacity
-                    onPress={() => Linking.openSettings()}
-                    accessibilityRole="button"
-                    accessibilityLabel="Open Settings to enable camera or photo access"
-                  >
-                    <Text style={styles.retakeBannerAction}>Open Settings</Text>
-                  </TouchableOpacity>
-                </View>
-              )}
-              </View>
-
-              <View style={styles.panelDivider} />
-
-              {/* Meal + Questions are logged less often than Steps/Weight
-                  — collapsed by default behind this summary row so the
-                  Today panel doesn't default to a long scroll. */}
-              <TouchableOpacity
-                onPress={toggleTodayExtras}
-                activeOpacity={0.7}
-                accessibilityRole="button"
-                accessibilityLabel={`Meal and questions, ${
-                  todayExtrasCollapsed ? 'collapsed' : 'expanded'
-                }. Tap to ${todayExtrasCollapsed ? 'expand' : 'collapse'}`}
-                accessibilityState={{ expanded: !todayExtrasCollapsed }}
-                style={styles.extrasHeaderRow}
-              >
-                <Text style={styles.extrasHeaderText}>
-                  Meal & Questions · {kcalLeft} kcal left
-                </Text>
-                {todayExtrasCollapsed ? (
-                  <ChevronDown size={18} color={T.muted} />
-                ) : (
-                  <ChevronUp size={18} color={T.muted} />
-                )}
-              </TouchableOpacity>
-
-              {!todayExtrasCollapsed && (
-              <>
-              {/* Subsection 3: Meal */}
-              <View style={styles.panelSubsection}>
-              <View style={styles.formCardHeader}>
-                <Chip
-                  iconKey="utensils"
-                  size={13}
-                  bg={T.amberBg}
-                  color={T.amber}
-                  chipSize={26}
-                  radius={7}
-                />
-                <Text style={styles.formCardTitle}>MEAL</Text>
-              </View>
-
-              {/* Meal limit is the hero — big kcal left + bar */}
-              <View style={styles.mealHeroRow}>
-                <Text style={styles.mealHeroNumber}>{kcalLeft}</Text>
-                <Text style={styles.mealHeroUnit}>kcal left</Text>
-              </View>
-              <View style={styles.mealHeroBarTrack}>
-                <View
-                  style={[
-                    styles.mealHeroBarFill,
-                    {
-                      width: `${Math.max(
-                        0,
-                        Math.min(100, (kcalLeft / effectiveMealCap) * 100)
-                      )}%`,
-                    },
-                  ]}
-                />
-              </View>
-
-              {/* The four sitting slices ARE the sitting selector — no
-                  separate "which sitting" picker. */}
-              <View style={styles.sittingSlicesRow}>
-                {MEAL_OPTIONS.map((opt) => {
-                  const sliceState = sittingSliceState(
-                    opt.type,
-                    selectedMealType,
-                    loggedMealTypes
-                  );
-                  return (
-                    <PressableScale
-                      key={opt.type}
-                      style={[
-                        styles.sittingSlice,
-                        sliceState === 'selected' && styles.sittingSliceSelected,
-                        sliceState === 'filled' && styles.sittingSliceFilled,
-                      ]}
-                      onPress={() => handleMealTypeChange(opt.type)}
-                      disabled={submitSuccess}
-                      accessibilityRole="button"
-                      accessibilityLabel={`${opt.label}, ${effectiveMealKcalMap[opt.type]} kcal, ${
-                        sliceState === 'filled'
-                          ? 'logged'
-                          : sliceState === 'selected'
-                          ? 'selected, not yet saved'
-                          : 'not logged'
-                      }`}
-                      accessibilityState={{ selected: sliceState !== 'empty' }}
-                    >
-                      <Text
-                        style={[
-                          styles.sittingSliceLabel,
-                          sliceState === 'filled' && styles.sittingSliceLabelFilled,
-                        ]}
-                      >
-                        {opt.label}
-                      </Text>
-                      <Text
-                        style={[
-                          styles.sittingSliceKcal,
-                          sliceState === 'filled' && styles.sittingSliceKcalFilled,
-                        ]}
-                      >
-                        {effectiveMealKcalMap[opt.type]}
-                      </Text>
-                    </PressableScale>
-                  );
-                })}
-              </View>
-
-              <FieldLabel style={styles.quietFieldLabel}>Description</FieldLabel>
-              <TextInput
-                ref={mealInputRef}
-                style={[
-                  styles.input,
-                  styles.multiline,
-                  ((mealDescription.trim().length > 0 && !mealDescriptionFocused) ||
-                    submitSuccess) &&
-                    styles.inputSaved,
-                ]}
-                value={mealDescription}
-                editable={!submitSuccess}
-                onChangeText={(v) => {
-                  setMealDescription(v);
-                  setSubmitSuccess(false);
-                  if (selectedMealType) {
-                    dirtyMealDescriptionRef.current[selectedMealType] = true;
-                    setMealEntries((prev) => ({
-                      ...prev,
-                      [selectedMealType]: {
-                        ...prev[selectedMealType],
-                        description: v,
-                      },
-                    }));
-                  }
-                }}
-                onFocus={() => setMealDescriptionFocused(true)}
-                onBlur={() => setMealDescriptionFocused(false)}
-                placeholder={
-                  selectedMealType
-                    ? `What did you have for ${selectedMealType}?`
-                    : 'Tap a sitting above, then describe your meal'
-                }
-                placeholderTextColor={T.muted}
-                multiline
-                numberOfLines={4}
-                maxLength={1000}
-                textAlignVertical="top"
-              />
-
-              <FieldLabel style={styles.quietFieldLabel}>Photo (optional)</FieldLabel>
-              {photoUri || existingPhotoKey ? (
-                <View style={[styles.photoRow, { marginBottom: 0 }]}>
-                  {photoUri ? (
-                    <Image
-                      source={{ uri: photoUri }}
-                      style={styles.thumbnail}
+              {loading ? (
+                <SkeletonGroup cards={3} cardHeight={90} />
+              ) : (
+                <>
+                  {blocked && block && (
+                    <BlockedBanner
+                      red
+                      body={block.body}
+                      action="Message coach"
+                      onAction={() => router.push('/messages')}
                     />
-                  ) : (
-                    <View style={styles.photoChip}>
-                      <ImageIcon size={16} color={T.onSurfaceVar} />
-                      <Text style={styles.photoChipText}>Photo added</Text>
+                  )}
+                  {sent && (
+                    <View style={styles.sentRow}>
+                      <View style={styles.sentTick}>
+                        <Text style={styles.sentTickText}>✓</Text>
+                      </View>
+                      <Text style={styles.sentText}>Today's log is with {coachName}</Text>
                     </View>
                   )}
-                  <TouchableOpacity
-                    style={styles.editPhotoButton}
-                    onPress={handlePickPhoto}
-                    disabled={submitSuccess}
-                    accessibilityRole="button"
-                    accessibilityLabel="Edit meal photo"
-                  >
-                    <Pencil size={15} color={T.primary} />
-                    <Text style={styles.editPhotoButtonText}>Edit</Text>
-                  </TouchableOpacity>
-                </View>
-              ) : (
-                <TouchableOpacity
-                  style={[styles.photoButton, { marginBottom: 0 }]}
-                  onPress={handlePickPhoto}
-                  disabled={submitSuccess}
-                >
-                  <Text style={styles.photoButtonText}>
-                    {selectedMealType
-                      ? `Add ${selectedMealType} photo`
-                      : 'Add meal photo'}
-                  </Text>
-                </TouchableOpacity>
+                  {!blocked && !sent && weightOcrState.status === 'retry' && (
+                    <BlockedBanner
+                      body={`${
+                        weightPhotoTooSmall
+                          ? "That photo's too small to read. Get closer to the display."
+                          : "Couldn't read the weight from that photo."
+                      } Attempt ${weightOcrState.attempt} of ${WEIGHT_PHOTO_MAX_ATTEMPTS}.`}
+                      action="Retake"
+                      onAction={pressWeight}
+                    />
+                  )}
+                  {!blocked && !sent && weightOcrState.status === 'manual_fallback' && (
+                    <BlockedBanner
+                      body={`Couldn't read the scale after ${WEIGHT_PHOTO_MAX_ATTEMPTS} photos. Type your weight. Your photo is still saved as proof.`}
+                      action="Retake"
+                      onAction={pressWeight}
+                    />
+                  )}
+                  {/* Denied access is a recovery path, not a bypass: typing stays locked. */}
+                  {!blocked && weightCameraDenied && weightOcrState.status !== 'manual_fallback' && (
+                    <BlockedBanner
+                      body="Camera access is off. A scale photo is required."
+                      action="Open Settings"
+                      onAction={() => Linking.openSettings()}
+                    />
+                  )}
+                  {stepsFailed && currentSteps === null && (
+                    <BlockedBanner
+                      body={
+                        stepsSyncError
+                          ? "Couldn't get steps from your phone. Pull down to try again."
+                          : stepsReason === 'unsupported'
+                            ? "This phone can't track steps. Add a photo of your step count."
+                            : stepsReason === 'permission_denied'
+                              ? "Your phone isn't sharing steps. Allow access to count them automatically."
+                              : stepsReason === 'no_data'
+                                ? 'No step source yet. Link Google Fit or Samsung Health in Health Connect.'
+                                : "Couldn't get steps from your phone. Add a photo of your step count."
+                      }
+                    />
+                  )}
+                  {!blocked && !sent && stepsOcrState.status !== 'idle' && currentSteps === null && (
+                    <BlockedBanner
+                      body="Couldn't read a step count from that photo."
+                      action="Retake"
+                      onAction={handleStepsFromPhotoPress}
+                    />
+                  )}
+
+                  <TaskTiles tiles={tiles} />
+
+                  {stepsSource === 'device_counter' && !sent && (
+                    <Text style={styles.hint}>
+                      Steps are approximate. For your full day, link a step app to Health Connect.
+                    </Text>
+                  )}
+
+                  {stepsFailed && currentSteps === null && (
+                    <View style={styles.pairRow}>
+                      {stepsReason === 'permission_denied' && (
+                        <TouchableOpacity
+                          style={[styles.pairBtn, styles.pairBtnDark]}
+                          onPress={() => syncSteps(true)}
+                          accessibilityRole="button"
+                        >
+                          <Text style={[styles.pairText, { color: '#fff' }]}>Allow step access</Text>
+                        </TouchableOpacity>
+                      )}
+                      <TouchableOpacity
+                        style={styles.pairBtn}
+                        onPress={handleStepsFromPhotoPress}
+                        disabled={stepsOcrBusy}
+                        accessibilityRole="button"
+                      >
+                        {stepsOcrBusy ? (
+                          <ActivityIndicator color={T.accent} />
+                        ) : (
+                          <Text style={styles.pairText}>Photo of steps</Text>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
+                  {!blocked && !sent && weightTypingUnlocked && (
+                    <View style={styles.weightField}>
+                      <Text style={styles.weightLabel}>
+                        {weightOcrState.status === 'manual_fallback' ? 'Type your weight (kg)' : 'Read from photo. Fix if wrong (kg)'}
+                      </Text>
+                      <TextInput
+                        style={styles.weightInput}
+                        value={weight}
+                        onChangeText={(v) => {
+                          setWeight(v);
+                          dirtyFieldsRef.current.weight = true;
+                          setSubmitSuccess(false);
+                        }}
+                        placeholder="72.5"
+                        placeholderTextColor={T.inkSub}
+                        keyboardType="decimal-pad"
+                        accessibilityLabel="Weight in kilograms"
+                      />
+                    </View>
+                  )}
+
+                  {!blocked && !sent && (
+                    <TextInput
+                      style={styles.ask}
+                      value={questions}
+                      onChangeText={(v) => {
+                        setQuestions(v);
+                        dirtyFieldsRef.current.questions = true;
+                        setSubmitSuccess(false);
+                      }}
+                      placeholder="Question for your coach"
+                      placeholderTextColor={T.inkSub}
+                      multiline
+                      maxLength={2000}
+                    />
+                  )}
+
+                  {submitError !== null && (
+                    <Reanimated.Text entering={FadeIn.duration(180)} style={styles.error}>
+                      {submitError}
+                    </Reanimated.Text>
+                  )}
+                  {submitSuccess && !sent && submittedDay !== getTodayISO() && (
+                    <Text style={styles.hint}>Saved. Add your weight or a question to count today.</Text>
+                  )}
+
+                  <Reanimated.View style={pulseStyle}>
+                    <TouchableOpacity
+                      style={[
+                        styles.send,
+                        readyToSend && styles.sendReady,
+                        (blocked || sent) && styles.sendQuiet,
+                      ]}
+                      onPress={
+                        sent
+                          ? () => {
+                              setEditing(true);
+                              setSubmitSuccess(false);
+                            }
+                          : handleSubmit
+                      }
+                      disabled={submitting || blocked}
+                      accessibilityRole="button"
+                      accessibilityState={{ disabled: submitting || blocked, busy: submitting }}
+                    >
+                      {submitting ? (
+                        <ActivityIndicator color={T.onAccent} />
+                      ) : (
+                        <Text
+                          style={[
+                            styles.sendText,
+                            readyToSend && styles.sendTextReady,
+                            sent && { color: T.ink },
+                            blocked && { color: T.inkSub },
+                          ]}
+                        >
+                          {sent ? "Edit today's log" : "Submit today's log"}
+                        </Text>
+                      )}
+                    </TouchableOpacity>
+                  </Reanimated.View>
+                </>
               )}
-              </View>
-
-              <View style={styles.panelDivider} />
-
-              {/* Subsection 4: Questions */}
-              <View style={[styles.panelSubsection, styles.panelSubsectionLast]}>
-              <View style={styles.formCardHeader}>
-                <Chip
-                  iconKey="chat"
-                  size={13}
-                  bg="#ede9fe"
-                  color="#6d28d9"
-                  chipSize={26}
-                  radius={7}
-                />
-                <Text style={styles.formCardTitle}>QUESTIONS</Text>
-              </View>
-
-              <FieldLabel>Questions for your coach</FieldLabel>
-              <TextInput
-                ref={questionsInputRef}
-                style={[
-                  styles.input,
-                  styles.multiline,
-                  { marginBottom: 0 },
-                  submitSuccess && styles.inputSaved,
-                ]}
-                value={questions}
-                editable={!submitSuccess}
-                onChangeText={(v) => {
-                  setQuestions(v);
-                  dirtyFieldsRef.current.questions = true;
-                  setSubmitSuccess(false);
-                }}
-                placeholder="Any questions or notes for your coach"
-                placeholderTextColor={T.muted}
-                multiline
-                numberOfLines={4}
-                maxLength={2000}
-                textAlignVertical="top"
-              />
-              </View>
-              </>
-              )}
-            </Card>
-
-            {submitError !== null && (
-              <Reanimated.Text entering={FadeIn.duration(180)} style={styles.submitError}>
-                {submitError}
-              </Reanimated.Text>
-            )}
-
-            <Reanimated.View style={pulseStyle}>
-            <Btn
-              variant="primary"
-              bg={readyToSend ? T.orange : undefined}
-              onPress={submitSuccess ? () => setSubmitSuccess(false) : handleSubmit}
-              busy={submitting}
-              disabled={submitting || (!submitSuccess && blocked)}
-              accessibilityLabel={
-                submitSuccess ? "Edit today's log" : "Submit today's log"
-              }
-              style={styles.submitButton}
-            >
-              {submitting ? (
-                <ActivityIndicator color={T.onPrimary} />
-              ) : submitSuccess ? (
-                'Edit'
-              ) : (
-                "Submit today's log"
-              )}
-            </Btn>
-            </Reanimated.View>
-
-            <Animated.View
-              style={[
-                styles.successRow,
-                {
-                  opacity: submitSuccessAnim,
-                  transform: [
-                    {
-                      scale: T.reduceMotion
-                        ? 1
-                        : submitSuccessAnim.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1] }),
-                    },
-                  ],
-                },
-              ]}
-            >
-              <Check size={18} color={T.success} strokeWidth={2.5} />
-              <Text style={styles.successText}>Logged</Text>
-            </Animated.View>
-          </>
-        )}
-      </ScrollView>
+            </View>
+          </View>
+        </ScrollView>
       </KeyboardAvoidingView>
+
+      <WeightCaptureCamera
+        visible={weightCamOpen}
+        onClose={() => setWeightCamOpen(false)}
+        onCapture={(uri, w, h) => {
+          setWeightCamOpen(false);
+          if (w && h && (w < MIN_OCR_DIMENSION || h < MIN_OCR_DIMENSION)) {
+            setWeightPhotoTooSmall(true);
+            setWeightOcrState((s) => reduceWeightOcrState(s, { type: 'OCR_FAILURE', photoUri: uri }));
+            return;
+          }
+          runWeightOcr(uri);
+        }}
+      />
     </View>
   );
 }
 
 const makeStyles = (T: Theme) =>
   StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    padding: 20,
-    paddingTop: 52,
-    // Bottom padding clears the floating capsule tab bar (~64px tall,
-    // floated `insets.bottom + 16` above the screen edge — see
-    // (client)/_layout.tsx) plus breathing room for the largest expected
-    // safe-area inset.
-    paddingBottom: TAB_BAR_CLEARANCE,
-    // Transparent so the peach -> blue sky wash (screenWashColors, rendered
-    // behind this ScrollView) shows through around the frosted Cards.
-    backgroundColor: 'transparent',
-  },
-  greetingHeader: {
-    marginHorizontal: -20,
-    marginTop: -52,
-    paddingHorizontal: 20,
-    paddingTop: 52,
-    paddingBottom: 16,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: 16,
-  },
-  greetingLeft: {
-    flex: 1,
-    paddingRight: 12,
-  },
-  greetingSub: {
-    fontSize: 12,
-    color: T.muted,
-    fontFamily: fontFamily.bodyRegular,
-  },
-  greetingName: {
-    marginTop: 2,
-    fontFamily: fontFamily.headingExtraBold,
-    fontWeight: '800',
-    fontSize: 26,
-    letterSpacing: -0.2,
-    color: T.onSurface,
-  },
-  greetingDate: {
-    marginTop: 2,
-    fontSize: 12,
-    color: T.muted,
-    fontFamily: fontFamily.bodyRegular,
-  },
-  greetingRight: {
-    alignItems: 'flex-end',
-    gap: 6,
-  },
-  topMessageBtn: {
-    position: 'relative',
-  },
-  streakBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    backgroundColor: T.amberBg,
-    borderRadius: 20,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  streakBadgeText: {
-    fontSize: 11,
-    fontFamily: fontFamily.bodyBold,
-    fontWeight: '700',
-    color: T.amber,
-  },
-  unreadBadge: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    backgroundColor: T.redMid,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 3,
-    borderWidth: 1.5,
-    borderColor: T.white,
-  },
-  unreadBadgeText: {
-    color: T.white,
-    fontSize: 10,
-    fontFamily: fontFamily.bodyBold,
-    fontWeight: '700',
-    textAlign: 'center',
-    lineHeight: 12,
-  },
-  // coachCard stays a TouchableOpacity (not wrapped in the Card component,
-  // which renders a View) so it matches Card's exact recipe by hand: 24px
-  // radius, translucent white fill, translucent white border,
-  // translucentCardShadow (no elevation on Android — see design-system.tsx).
-  // The navy left-accent border is layered on top of that base border.
-  coachCard: {
-    backgroundColor: T.cardFill,
-    borderRadius: 24,
-    borderWidth: 1,
-    borderColor: T.cardBorder,
-    padding: 14,
-    borderLeftWidth: 3,
-    borderLeftColor: T.primary,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 12,
-    marginBottom: 14,
-    ...translucentCardShadow,
-  },
-  coachCardContent: {
-    flex: 1,
-    minWidth: 0,
-  },
-  coachCardCollapsed: {
-    alignItems: 'center',
-    paddingVertical: 10,
-  },
-  coachTeaserText: {
-    flex: 1,
-    minWidth: 0,
-    fontSize: 13,
-    color: T.onSurfaceVar,
-    fontFamily: fontFamily.bodyRegular,
-  },
-  coachCardHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 3,
-  },
-  coachNameText: {
-    fontFamily: fontFamily.bodyBold,
-    fontWeight: '700',
-    fontSize: 13,
-    color: T.primary,
-  },
-  coachTimeText: {
-    fontSize: 10,
-    color: T.muted,
-    fontFamily: fontFamily.bodyRegular,
-  },
-  coachSnippetText: {
-    fontSize: 12,
-    color: T.onSurfaceVar,
-    fontFamily: fontFamily.bodyRegular,
-    lineHeight: 17,
-  },
-  // tasksCard/statCard are now rendered through the <Card> primitive
-  // (lib/design-system.tsx) — these style objects only carry overrides
-  // (padding/margin/flex) layered on top of Card's own 24px radius,
-  // translucent fill, border, and shadow.
-  tasksCard: {
-    padding: 18,
-    marginBottom: 12,
-  },
-  tasksHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-  tasksHeaderRowCollapsed: {
-    marginBottom: 0,
-  },
-  tasksHeaderLeft: {
-    flex: 1,
-    paddingRight: 8,
-  },
-  tasksHeaderRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  chevronIcon: {
-    marginLeft: 2,
-  },
-  taskSectionLabel: {
-    marginBottom: 4,
-  },
-  tasksSubtitle: {
-    fontSize: 14,
-    fontFamily: fontFamily.bodySemiBold,
-    fontWeight: '600',
-    color: T.onSurface,
-  },
-  allDoneRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  taskList: {
-    marginTop: 4,
-  },
-  taskRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    paddingVertical: 10,
-  },
-  taskRowBorder: {
-    borderTopWidth: 1,
-    borderTopColor: T.border,
-  },
-  taskCheckbox: {
-    width: 22,
-    height: 22,
-    borderRadius: 6,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  taskCheckboxDone: {
-    backgroundColor: T.primary,
-  },
-  taskCheckboxEmpty: {
-    backgroundColor: T.surfaceLow,
-  },
-  taskLabel: {
-    flex: 1,
-    fontFamily: fontFamily.bodyMedium,
-    fontSize: 13,
-    fontWeight: '500',
-    color: T.onSurface,
-  },
-  taskLabelDone: {
-    color: T.muted,
-    textDecorationLine: 'line-through',
-  },
-  optionalBadge: {
-    backgroundColor: T.surfaceLow,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  optionalBadgeText: {
-    fontSize: 10,
-    fontFamily: fontFamily.bodySemiBold,
-    fontWeight: '600',
-    color: T.muted,
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    gap: 10,
-    marginBottom: 16,
-  },
-  statCard: {
-    flex: 1,
-    padding: 14,
-  },
-  statCardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  statLabel: {
-    fontSize: 11,
-    fontFamily: fontFamily.bodyBold,
-    fontWeight: '700',
-    color: T.muted,
-    letterSpacing: 0.6,
-  },
-  statValueRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 3,
-  },
-  statValue: {
-    fontFamily: fontFamily.headingExtraBold,
-    fontWeight: '800',
-    fontSize: 22,
-    color: T.onSurface,
-  },
-  statUnit: {
-    fontSize: 11,
-    color: T.muted,
-    fontFamily: fontFamily.bodyRegular,
-  },
-  statDelta: {
-    fontSize: 11,
-    fontFamily: fontFamily.bodySemiBold,
-    fontWeight: '600',
-    marginTop: 2,
-  },
-  // Single "Today" panel (Card, unmodified 24px/frosted-fill/border from
-  // lib/design-system.tsx) wrapping Steps+Weight, Weight OCR, Meal, and
-  // Questions as light-divider-separated subsections instead of three
-  // separate Card boundaries. No radius/padding override here — letting
-  // Card's own 24px win is the point (see formCard finding).
-  todayPanel: {
-    marginBottom: 12,
-  },
-  todayPanelTitle: {
-    fontSize: 20,
-    fontFamily: fontFamily.headingBold,
-    fontWeight: '700',
-    color: T.onSurface,
-    marginBottom: 16,
-  },
-  panelSubsection: {
-    marginBottom: 4,
-  },
-  panelSubsectionLast: {
-    marginBottom: 0,
-  },
-  panelDivider: {
-    height: 1,
-    backgroundColor: T.border,
-    marginVertical: 16,
-  },
-  extrasHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  extrasHeaderText: {
-    fontSize: 13,
-    fontFamily: fontFamily.bodyBold,
-    fontWeight: '700',
-    color: T.onSurface,
-  },
-  formCardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 14,
-  },
-  formCardTitle: {
-    fontSize: 11,
-    fontFamily: fontFamily.bodyBold,
-    fontWeight: '700',
-    color: T.muted,
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-  },
-  loadingIndicator: {
-    marginTop: 40,
-  },
-  errorBanner: {
-    backgroundColor: T.redBg,
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 16,
-  },
-  errorBannerText: {
-    color: T.red,
-    fontFamily: fontFamily.bodyMedium,
-    fontSize: 14,
-  },
-  statusWord: {
-    marginTop: 4,
-  },
-  mealHeroRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 6,
-    marginBottom: 8,
-  },
-  mealHeroNumber: {
-    fontFamily: fontFamily.headingExtraBold,
-    fontWeight: '800',
-    fontSize: 34,
-    color: T.onSurface,
-  },
-  mealHeroUnit: {
-    fontSize: 13,
-    fontFamily: fontFamily.bodyMedium,
-    color: T.muted,
-  },
-  mealHeroBarTrack: {
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: T.surfaceLow,
-    overflow: 'hidden',
-    marginBottom: 16,
-  },
-  mealHeroBarFill: {
-    height: '100%',
-    borderRadius: 3,
-    backgroundColor: T.primary,
-  },
-  sittingSlicesRow: {
-    flexDirection: 'row',
-    gap: 8,
-    marginBottom: 16,
-  },
-  sittingSlice: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 10,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: T.border,
-    backgroundColor: T.surfaceLow,
-  },
-  sittingSliceSelected: {
-    borderColor: T.primary,
-    borderWidth: 2,
-    backgroundColor: T.primaryLight,
-  },
-  sittingSliceFilled: {
-    backgroundColor: T.primary,
-    borderColor: T.primary,
-  },
-  sittingSliceLabel: {
-    fontSize: 12,
-    fontFamily: fontFamily.bodySemiBold,
-    fontWeight: '600',
-    color: T.onSurface,
-  },
-  sittingSliceLabelFilled: {
-    color: T.onPrimary,
-  },
-  sittingSliceKcal: {
-    fontSize: 11,
-    fontFamily: fontFamily.bodyRegular,
-    color: T.muted,
-    marginTop: 2,
-  },
-  sittingSliceKcalFilled: {
-    color: T.onPrimary,
-    opacity: 0.8,
-  },
-  quietFieldLabel: {
-    fontSize: 9,
-    opacity: 0.65,
-    marginBottom: 4,
-  },
-  input: {
-    ...inputStyleFor(T),
-    marginBottom: 16,
-  },
-  multiline: {
-    minHeight: 96,
-    paddingTop: 11,
-    textAlignVertical: 'top',
-  },
-  weightRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  weightInput: {
-    flex: 1,
-  },
-  stepsDisplay: {
-    justifyContent: 'center',
-    minHeight: 44,
-  },
-  stepsDisplayValue: {
-    fontSize: 15,
-    fontFamily: fontFamily.bodyRegular,
-    color: T.onSurface,
-  },
-  stepsDisplayMuted: {
-    fontSize: 15,
-    fontFamily: fontFamily.bodyRegular,
-    color: T.muted,
-  },
-  weightCameraButton: {
-    width: 44,
-    height: 44,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: T.border,
-    backgroundColor: T.surfaceHigh,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  fromPhotoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    marginTop: 6,
-  },
-  fromPhotoText: {
-    fontSize: 12,
-    fontFamily: fontFamily.bodyMedium,
-    color: T.success,
-  },
-  retakeBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: T.redBg,
-    borderRadius: 8,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    marginTop: 8,
-  },
-  retakeBannerText: {
-    fontSize: 13,
-    fontFamily: fontFamily.bodyMedium,
-    color: T.red,
-    flex: 1,
-    marginRight: 8,
-  },
-  retakeBannerAction: {
-    fontSize: 13,
-    fontFamily: fontFamily.bodySemiBold,
-    fontWeight: '600',
-    color: T.primary,
-  },
-  manualFallbackHint: {
-    fontSize: 12,
-    fontFamily: fontFamily.bodyRegular,
-    color: T.muted,
-    marginTop: 6,
-  },
-  btnOutline: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: T.border,
-    borderRadius: 8,
-    paddingVertical: 10,
-    marginTop: 8,
-  },
-  btnOutlineText: {
-    fontSize: 13,
-    fontFamily: fontFamily.bodySemiBold,
-    fontWeight: '600',
-    color: T.primary,
-  },
-  photoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    marginBottom: 16,
-  },
-  thumbnail: {
-    width: 80,
-    height: 80,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: T.border,
-  },
-  photoChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 8,
-    backgroundColor: T.surfaceLow,
-  },
-  photoChipText: {
-    fontSize: 14,
-    fontFamily: fontFamily.bodyMedium,
-    color: T.onSurfaceVar,
-  },
-  editPhotoButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 6,
-    borderWidth: 1,
-    borderColor: T.border,
-    backgroundColor: T.surfaceHigh,
-  },
-  editPhotoButtonText: {
-    fontSize: 14,
-    fontFamily: fontFamily.bodyMedium,
-    color: T.primary,
-  },
-  inputSaved: {
-    backgroundColor: T.surfaceLow,
-    color: T.onSurfaceVar,
-  },
-  inputLocked: {
-    backgroundColor: T.surfaceLow,
-    color: T.muted,
-  },
-  photoButton: {
-    borderWidth: 1,
-    borderColor: T.border,
-    borderRadius: 8,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-    alignItems: 'center',
-    backgroundColor: T.surfaceHigh,
-    marginBottom: 16,
-    ...cardShadow,
-  },
-  photoButtonText: {
-    fontSize: 14,
-    fontFamily: fontFamily.bodyMedium,
-    color: T.onSurfaceVar,
-  },
-  submitError: {
-    color: T.red,
-    fontFamily: fontFamily.bodyMedium,
-    fontSize: 14,
-    marginTop: 4,
-    marginBottom: 12,
-    lineHeight: 20,
-  },
-  submitButton: {
-    marginTop: 12,
-  },
-  successText: {
-    color: T.success,
-    fontFamily: fontFamily.bodySemiBold,
-    fontSize: 16,
-    fontWeight: '600',
-    textAlign: 'center',
-  },
-  successRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 12,
-  },
-});
+    screen: { flex: 1, backgroundColor: T.sheet },
+    sheetBack: { flexGrow: 1, backgroundColor: T.hero },
+    sheet: {
+      flexGrow: 1,
+      backgroundColor: T.sheet,
+      borderTopLeftRadius: 34,
+      borderTopRightRadius: 34,
+      padding: 14,
+      paddingBottom: TAB_BAR_CLEARANCE,
+      gap: 10,
+    },
+    sentRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    sentTick: { width: 22, height: 22, borderRadius: 11, backgroundColor: T.gold, alignItems: 'center', justifyContent: 'center' },
+    sentTickText: { color: T.onGold, fontSize: 13, fontFamily: fontFamily.headingExtraBold },
+    sentText: { color: T.ink, fontSize: 13, fontFamily: fontFamily.headingExtraBold },
+    hint: { color: T.inkSub, fontSize: 12, fontFamily: fontFamily.bodyMedium, paddingHorizontal: 6 },
+    pairRow: { flexDirection: 'row', gap: 8 },
+    pairBtn: { flex: 1, minHeight: 44, borderRadius: 99, backgroundColor: T.tile, alignItems: 'center', justifyContent: 'center' },
+    pairBtnDark: { backgroundColor: T.scheme === 'dark' ? '#05071a' : '#111634' },
+    pairText: { color: T.ink, fontSize: 13, fontFamily: fontFamily.headingExtraBold },
+    weightField: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+      backgroundColor: T.tileLow,
+      borderRadius: 18,
+      paddingHorizontal: 14,
+    },
+    weightLabel: { flex: 1, color: T.inkSub, fontSize: 12, fontFamily: fontFamily.bodyBold },
+    weightInput: { minWidth: 90, textAlign: 'right', color: T.ink, fontSize: 26, fontFamily: fontFamily.headingExtraBold, paddingVertical: 8 },
+    ask: {
+      minHeight: 48,
+      maxHeight: 120,
+      backgroundColor: T.tileLow,
+      borderRadius: 20,
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      color: T.ink,
+      fontSize: 14,
+      fontFamily: fontFamily.bodyMedium,
+    },
+    error: { color: T.danger, fontSize: 13, fontFamily: fontFamily.bodyBold, textAlign: 'center' },
+    send: { minHeight: 52, borderRadius: 99, backgroundColor: T.accent, alignItems: 'center', justifyContent: 'center' },
+    sendReady: { backgroundColor: T.orange },
+    sendQuiet: { backgroundColor: T.tile },
+    sendText: { color: T.onAccent, fontSize: 16, fontFamily: fontFamily.headingExtraBold },
+    sendTextReady: { color: '#111634' },
+  });

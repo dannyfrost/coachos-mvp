@@ -14,7 +14,7 @@ import {
 } from '@react-navigation/material-top-tabs';
 import { ChartColumn, House, Settings, Utensils } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Theme, useTheme, fontFamily, translucentCardShadow, GlassSurface } from '../../lib/design-system';
+import { Theme, useTheme, fontFamily } from '../../lib/design-system';
 import { selection } from '../../lib/haptics';
 import * as Notifications from 'expo-notifications';
 import { slotFromReminderId } from '../../lib/mealReminders';
@@ -82,7 +82,7 @@ function TabItem({
     });
   };
 
-  const iconColor = isFocused ? T.primary : T.muted;
+  const iconColor = isFocused ? T.accent : T.inkSub;
   const iconElement = options.tabBarIcon
     ? options.tabBarIcon({
         focused: isFocused,
@@ -115,7 +115,7 @@ function TabItem({
           style={[
             styles.tabLabel,
             {
-              color: isFocused ? T.primary : T.muted,
+              color: isFocused ? T.accent : T.inkSub,
               fontFamily: isFocused
                 ? fontFamily.bodyBold
                 : fontFamily.bodySemiBold,
@@ -159,19 +159,8 @@ function CustomTabBar({
           setBarWidth(measuredWidth);
         }
       }}
-      style={[
-        styles.tabBarContainer,
-        {
-          // Float the capsule above the device's safe-area bottom inset
-          // (home indicator / gesture-nav bar) instead of sitting flush
-          // against it.
-          bottom: insets.bottom + 16,
-        },
-      ]}
+      style={[styles.tabBarContainer, { paddingBottom: insets.bottom + 10 }]}
     >
-      {/* Functional-layer glass: real blur on iOS, opaque on Android /
-          Reduce Transparency (see GlassSurface). */}
-      <GlassSurface radius={32} style={StyleSheet.absoluteFill} />
       {/* Tabs */}
       <View style={styles.tabsRow}>
         {state.routes.map((route) => {
@@ -216,8 +205,8 @@ function ClientTabs() {
         lazy: false,
         animationEnabled: !T.reduceMotion,
         sceneStyle: { backgroundColor: T.screenBg },
-        tabBarActiveTintColor: T.primary,
-        tabBarInactiveTintColor: T.muted,
+        tabBarActiveTintColor: T.accent,
+        tabBarInactiveTintColor: T.inkSub,
       }}
     >
       <Tabs.Screen
@@ -263,17 +252,13 @@ function ClientTabs() {
 const makeStyles = (T: Theme) =>
   StyleSheet.create({
   tabBarContainer: {
-    // Floating capsule: lifted off the screen edges and above the safe
-    // area (see the inline `bottom` offset above). Fill/blur/border now come
-    // from the GlassSurface rendered as an absolute-fill child.
+    // Docked bar in the sheet colour (Dec 2026 redesign).
     position: 'absolute',
-    left: 16,
-    right: 16,
-    borderRadius: 32,
+    left: 0,
+    right: 0,
+    bottom: 0,
     paddingTop: 10,
-    paddingBottom: 10,
-    zIndex: 20,
-    ...translucentCardShadow,
+    backgroundColor: T.sheet,
   },
   tabsRow: {
     flexDirection: 'row',

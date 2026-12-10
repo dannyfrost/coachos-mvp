@@ -58,7 +58,10 @@ function RootStack() {
 
   return (
     <View style={{ flex: 1, backgroundColor: T.screenBg }} {...back.panHandlers}>
-      <StatusBar style={T.scheme === 'dark' ? 'light' : 'dark'} />
+      {/* Screens with a blue header need light icons in Mid Light too. */}
+      <StatusBar
+        style={T.scheme === 'dark' || ['/home', '/settings', '/messages'].includes(path.current) ? 'light' : 'dark'}
+      />
       <Stack
         screenOptions={{
           headerShown: false,
