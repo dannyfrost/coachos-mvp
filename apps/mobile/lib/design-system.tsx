@@ -494,36 +494,31 @@ export function Btn({
         style={[styles.btnWrapper, { opacity: disabled ? 0.5 : 1 }, style]}
       >
         <Pulse active={busy}>
-        <LinearGradient
-          colors={[t.primary, t.primaryMid]}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={[styles.btnBase, small ? styles.btnSmall : styles.btnNormal]}
-        >
+        <View style={[styles.btnBase, small ? styles.btnSmall : styles.btnNormal, { backgroundColor: t.accent }]}>
           {typeof children === 'string' ? (
-            <Text style={[styles.btnTextPrimary, { color: t.onPrimary }, small && styles.btnTextSmall, textStyle]}>
+            <Text style={[styles.btnTextPrimary, { color: t.onAccent }, small && styles.btnTextSmall, textStyle]}>
               {children}
             </Text>
           ) : (
             children
           )}
-        </LinearGradient>
+        </View>
         </Pulse>
       </PressableScale>
     );
   }
 
   const variantStyleMap: Record<Exclude<BtnVariant, 'primary'>, ViewStyle> = {
-    secondary: { backgroundColor: t.surfaceHigh },
+    secondary: { backgroundColor: t.tile },
     ghost: { backgroundColor: 'transparent' },
-    danger: { backgroundColor: t.redBg },
+    danger: { backgroundColor: t.tile },
     success: { backgroundColor: t.successBg },
   };
 
   const variantTextStyleMap: Record<Exclude<BtnVariant, 'primary'>, TextStyle> = {
-    secondary: { color: t.primary },
-    ghost: { color: t.primary },
-    danger: { color: t.red },
+    secondary: { color: t.accent },
+    ghost: { color: t.accent },
+    danger: { color: t.danger },
     success: { color: t.success },
   };
 
@@ -591,7 +586,7 @@ export function Avatar({
           width: size,
           height: size,
           borderRadius: size / 2,
-          backgroundColor: t.primary,
+          backgroundColor: t.gold,
           alignItems: 'center',
           justifyContent: 'center',
         },
@@ -600,7 +595,7 @@ export function Avatar({
     >
       <Text
         style={{
-          color: t.onPrimary,
+          color: t.onGold,
           fontFamily: fontFamily.headingBold,
           fontWeight: '700',
           fontSize: size * 0.36,
