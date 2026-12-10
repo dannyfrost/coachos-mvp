@@ -64,6 +64,21 @@ export type ThemeTokens = {
   glassBorder: string;
   glassSolid: string;
   glassTint: 'light' | 'dark';
+  // Client redesign (Dec 2026): additive tokens, adopted screen by screen.
+  hero: string; // saturated header behind the big number
+  onHero: string;
+  sheet: string; // rounded sheet that rises over the hero
+  ink: string;
+  inkSub: string;
+  tile: string;
+  tileLow: string;
+  accent: string;
+  onAccent: string;
+  gold: string; // done / reward fill
+  onGold: string;
+  track: string; // progress bar track
+  orange: string; // "ready to submit" call to action
+  danger: string;
 };
 
 export type Theme = ThemeTokens & {
@@ -106,6 +121,20 @@ export const lightTheme: ThemeTokens = {
   glassBorder: 'rgba(20,40,70,0.10)',
   glassSolid: '#ffffff',
   glassTint: 'light',
+  hero: '#2430ff',
+  onHero: '#ffffff',
+  sheet: '#ffffff',
+  ink: '#111634',
+  inkSub: '#454a72',
+  tile: '#eef0ff',
+  tileLow: '#f4f5fb',
+  accent: '#2430ff',
+  onAccent: '#ffffff',
+  gold: '#ffd23f',
+  onGold: '#111634',
+  track: '#d5d8f5',
+  orange: '#ff7a1a',
+  danger: '#c4301f',
 };
 
 export const darkTheme: ThemeTokens = {
@@ -142,6 +171,20 @@ export const darkTheme: ThemeTokens = {
   glassBorder: 'rgba(255,255,255,0.10)',
   glassSolid: '#0e1624',
   glassTint: 'dark',
+  hero: '#0b0f2e',
+  onHero: '#ffffff',
+  sheet: '#141a3d',
+  ink: '#eef0ff',
+  inkSub: '#a9b0e0',
+  tile: '#1f2757',
+  tileLow: '#1a2149',
+  accent: '#7a86ff',
+  onAccent: '#0b0f2e',
+  gold: '#ffd23f',
+  onGold: '#111634',
+  track: '#2c3570',
+  orange: '#ff7a1a',
+  danger: '#ff7a72',
 };
 
 // Static light alias (back-compat + module scope). Screens shadow this with a

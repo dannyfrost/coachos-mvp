@@ -35,7 +35,8 @@ import { PressableScale } from '../../components/PressableScale';
 import { ThemeContext } from '../../lib/ThemeContext';
 import type { ThemePref } from '../../lib/themePreference';
 import { notify, Haptics } from '../../lib/haptics';
-import { computeStreak, fmtDateShort, getTodayISO } from '../../lib/stats';
+import { fmtDateShort } from '../../lib/stats';
+import { fetchStreak } from '../../lib/streak';
 
 type SubRow = {
   status: string;
@@ -97,7 +98,7 @@ export default function SettingsScreen() {
         clientResult,
         subResult,
         logsCountResult,
-        recentLogsResult,
+        recentStreak,
       ] = await Promise.all([
         supabase
           .from('platform_users')
@@ -120,12 +121,7 @@ export default function SettingsScreen() {
           .from('daily_logs')
           .select('*', { count: 'exact', head: true })
           .eq('client_id', uid),
-        supabase
-          .from('daily_logs')
-          .select('log_date')
-          .eq('client_id', uid)
-          .order('log_date', { ascending: false })
-          .limit(30),
+        fetchStreak(supabase, uid),
       ]);
 
       if (userResult.error || !userResult.data) {
@@ -157,9 +153,7 @@ export default function SettingsScreen() {
         setTotalLogsCount(logsCountResult.count);
       }
 
-      const logDates = (recentLogsResult.data ?? []).map((l) => l.log_date);
-      const computedStreak = computeStreak(logDates, getTodayISO());
-      setStreak(computedStreak);
+      if (recentStreak !== null) setStreak(recentStreak);
 
       if (subResult.data) {
         setSubscription(subResult.data as SubRow);

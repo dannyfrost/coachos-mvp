@@ -68,10 +68,10 @@ import {
   IconKey,
 } from '../../lib/icons';
 import {
-  computeStreak,
   getTodayISO,
   getYesterdayISO,
 } from '../../lib/stats';
+import { fetchStreak } from '../../lib/streak';
 import { updateTodayLog } from '../../lib/todayLog';
 import { initialStepsOcrState, reduceStepsOcrState } from '../../lib/stepsOcrState';
 import {
@@ -479,11 +479,9 @@ export default function HomeScreen() {
       if (!logsResult.error) setSubmittedDay(isDailyLogSubmitted(todayRow) ? todayISO : null);
       setYesterdayLog(yesterdayRow);
 
-      const computedStreak = computeStreak(
-        allLogs.map((l) => l.log_date),
-        todayISO
-      );
-      setStreak(computedStreak);
+      void fetchStreak(supabase, uid, todayISO).then((n) => {
+        if (n !== null) setStreak(n);
+      });
 
       if (todayRow) {
         // Skip overwriting any field the user is actively mid-edit on (see

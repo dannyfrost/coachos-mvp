@@ -15,7 +15,7 @@ import { createMobileSupabaseClient } from '@coaching/supabase/mobile';
 import WeightTrendChart from '../../components/WeightTrendChart';
 import StepsBarChart from '../../components/StepsBarChart';
 import LoggingHeatmap from '../../components/LoggingHeatmap';
-import { computeStreak, getTodayISO } from '../../lib/stats';
+import { fetchStreak } from '../../lib/streak';
 import {
   Theme,
   useTheme,
@@ -74,6 +74,7 @@ export default function ReportScreen() {
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState(false);
   const [logs, setLogs] = useState<DailyLogRow[]>([]);
+  const [streak, setStreak] = useState(0);
   const [activePlan, setActivePlan] = useState<PlanRow | null>(null);
   const [absenceEvents, setAbsenceEvents] = useState<AbsenceEventRow[]>([]);
   const [session, setSession] = useState<{ access_token: string } | null>(null);
@@ -124,6 +125,9 @@ export default function ReportScreen() {
         setFetchError(true);
       }
 
+      void fetchStreak(supabase, uid).then((n) => {
+        if (n !== null) setStreak(n);
+      });
       setLogs(((logsResult.data ?? []) as DailyLogRow[]).reverse());
       setActivePlan((planResult.data as unknown as PlanRow | null) ?? null);
       setAbsenceEvents((absenceResult.data ?? []) as AbsenceEventRow[]);
@@ -187,7 +191,6 @@ export default function ReportScreen() {
   const weights = logs.filter((l) => l.weight !== null) as (DailyLogRow & { weight: number })[];
   const curWeight = weights.length ? weights[weights.length - 1].weight : null;
   const weightDelta = weights.length > 1 ? curWeight! - weights[0].weight : null;
-  const streak = computeStreak(logs.map((l) => l.log_date), getTodayISO());
   const last7 = new Set<string>();
   for (let i = 0; i < 7; i++) {
     const d = new Date();
