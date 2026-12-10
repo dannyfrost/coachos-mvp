@@ -48,7 +48,7 @@ export default function WeightTrendChart({ points }: WeightTrendChartProps) {
   const delta = lastWeight - firstWeight;
 
   let deltaText = '0.0 kg';
-  let deltaColor: string = T.muted;
+  let deltaColor: string = T.inkSub;
   if (validPoints.length > 1) {
     if (delta < 0) {
       deltaText = `−${Math.abs(delta).toFixed(1)} kg`;
@@ -58,7 +58,7 @@ export default function WeightTrendChart({ points }: WeightTrendChartProps) {
       deltaColor = T.redMid;
     } else {
       deltaText = '0.0 kg';
-      deltaColor = T.muted;
+      deltaColor = T.inkSub;
     }
   }
 
@@ -126,21 +126,21 @@ export default function WeightTrendChart({ points }: WeightTrendChartProps) {
         <Svg width="100%" height={H} viewBox={`0 0 ${W} ${H}`}>
           <Defs>
             <LinearGradient id="weightAreaGrad" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0%" stopColor={T.primary} stopOpacity={0.18} />
-              <Stop offset="100%" stopColor={T.primary} stopOpacity={0} />
+              <Stop offset="0%" stopColor={T.accent} stopOpacity={0.18} />
+              <Stop offset="100%" stopColor={T.accent} stopOpacity={0} />
             </LinearGradient>
           </Defs>
           {areaPath ? <Path d={areaPath} fill="url(#weightAreaGrad)" /> : null}
           <Path
             d={path}
             fill="none"
-            stroke={T.primary}
+            stroke={T.accent}
             strokeWidth={2.5}
             strokeLinecap="round"
             strokeLinejoin="round"
           />
-          <Circle cx={last.x} cy={last.y} r={5} fill={T.primary} />
-          <Circle cx={last.x} cy={last.y} r={3} fill={T.surface} />
+          <Circle cx={last.x} cy={last.y} r={5} fill={T.accent} />
+          <Circle cx={last.x} cy={last.y} r={3} fill={T.sheet} />
         </Svg>
         </Animated.View>
       </Animated.View>
@@ -182,11 +182,11 @@ const makeStyles = (T: Theme) =>
     fontFamily: fontFamily.headingExtraBold,
     fontWeight: '800',
     fontSize: 26,
-    color: T.onSurface,
+    color: T.ink,
   },
   unitText: {
     fontSize: 13,
-    color: T.muted,
+    color: T.inkSub,
     fontFamily: fontFamily.bodyRegular,
   },
   deltaText: {
@@ -206,19 +206,19 @@ const makeStyles = (T: Theme) =>
   },
   dateLabel: {
     fontSize: 10,
-    color: T.muted,
+    color: T.inkSub,
     fontFamily: fontFamily.bodyRegular,
   },
   singlePointHint: {
     fontSize: 10,
-    color: T.muted,
+    color: T.inkSub,
     fontFamily: fontFamily.bodyRegular,
     marginTop: 4,
     textAlign: 'center',
   },
   emptyText: {
     fontSize: 13,
-    color: T.muted,
+    color: T.inkSub,
     fontFamily: fontFamily.bodyRegular,
     marginTop: 4,
   },

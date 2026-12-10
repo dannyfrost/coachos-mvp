@@ -27,7 +27,7 @@ import { pickPhoto } from '../../lib/pickPhoto';
 import * as Notifications from 'expo-notifications';
 import Constants from 'expo-constants';
 import { router, useFocusEffect } from 'expo-router';
-import Reanimated, { FadeIn } from 'react-native-reanimated';
+import Reanimated, { Easing, FadeIn, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming, cancelAnimation } from 'react-native-reanimated';
 import { Camera, Check, ChevronDown, ChevronUp, Image as ImageIcon, Pencil } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { createMobileSupabaseClient } from '@coaching/supabase/mobile';
@@ -1606,6 +1606,26 @@ export default function HomeScreen() {
     }
   }, [submitSuccess, requiredAllDone]);
 
+  // Submit pulse: number full, log not sent yet. Reduce Motion: orange only.
+  const readyToSend =
+    requiredAllDone && !submitSuccess && !isSubmitBlocked(userStatus, subStatus) && !submitting;
+  const pulse = useSharedValue(1);
+  useEffect(() => {
+    if (readyToSend && !T.reduceMotion) {
+      pulse.value = withRepeat(
+        withSequence(
+          withTiming(1.035, { duration: 700, easing: Easing.inOut(Easing.quad) }),
+          withTiming(1, { duration: 700, easing: Easing.inOut(Easing.quad) })
+        ),
+        -1
+      );
+    } else {
+      cancelAnimation(pulse);
+      pulse.value = 1;
+    }
+  }, [readyToSend, T.reduceMotion, pulse]);
+  const pulseStyle = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
+
   const doneCount = tasks.filter((t) => t.done).length;
   const allTasksDone = doneCount === tasks.length;
   const nextTask = tasks.find((t) => !t.done && !t.optional) ?? tasks.find((t) => !t.done);
@@ -2329,8 +2349,10 @@ export default function HomeScreen() {
               </Reanimated.Text>
             )}
 
+            <Reanimated.View style={pulseStyle}>
             <Btn
               variant="primary"
+              bg={readyToSend ? T.orange : undefined}
               onPress={submitSuccess ? () => setSubmitSuccess(false) : handleSubmit}
               busy={submitting}
               disabled={submitting || (!submitSuccess && blocked)}
@@ -2347,6 +2369,7 @@ export default function HomeScreen() {
                 "Submit today's log"
               )}
             </Btn>
+            </Reanimated.View>
 
             <Animated.View
               style={[

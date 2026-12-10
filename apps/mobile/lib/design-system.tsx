@@ -470,9 +470,12 @@ export function Btn({
   accessibilityLabel,
   accessibilityRole = 'button',
   busy,
+  bg,
 }: {
   children: React.ReactNode;
   variant?: BtnVariant;
+  /** Override the primary fill (e.g. orange when the log is ready to send). */
+  bg?: string;
   onPress?: () => void;
   disabled?: boolean;
   small?: boolean;
@@ -494,7 +497,7 @@ export function Btn({
         style={[styles.btnWrapper, { opacity: disabled ? 0.5 : 1 }, style]}
       >
         <Pulse active={busy}>
-        <View style={[styles.btnBase, small ? styles.btnSmall : styles.btnNormal, { backgroundColor: t.accent }]}>
+        <View style={[styles.btnBase, small ? styles.btnSmall : styles.btnNormal, { backgroundColor: bg ?? t.accent }]}>
           {typeof children === 'string' ? (
             <Text style={[styles.btnTextPrimary, { color: t.onAccent }, small && styles.btnTextSmall, textStyle]}>
               {children}

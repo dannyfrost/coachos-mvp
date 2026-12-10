@@ -1,4 +1,6 @@
-import React, { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, StyleSheet } from 'react-native';
+import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { THEME_PREF_KEY, ThemePref } from './themePreference';
 
@@ -22,11 +24,43 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Midnight switch cross-fade (300 ms): cover with the old background, fade it out.
+  const [fadeFrom, setFadeFrom] = useState<string | null>(null);
+  const fade = useSharedValue(0);
+  const prefRef = useRef(pref);
+  prefRef.current = pref;
+  const fadeStyle = useAnimatedStyle(() => ({ opacity: fade.value }));
+
   const setPref = useCallback((p: ThemePref) => {
+    const prev = prefRef.current;
     setPrefState(p);
     AsyncStorage.setItem(THEME_PREF_KEY, p).catch(() => {});
-  }, []);
+    if (p === prev) return;
+    AccessibilityInfo.isReduceMotionEnabled?.()
+      .then((reduce) => {
+        if (reduce) return;
+        // Lazy require: design-system imports this file, so a top-level import would be circular.
+        // eslint-disable-next-line @typescript-eslint/no-require-imports
+        const ds = require('./design-system') as typeof import('./design-system');
+        setFadeFrom((prev === 'dark' ? ds.darkTheme : ds.lightTheme).screenBg);
+        fade.value = 1;
+        fade.value = withTiming(0, { duration: 300 }, (done) => {
+          if (done) runOnJS(setFadeFrom)(null);
+        });
+      })
+      .catch(() => {});
+  }, [fade]);
 
   const value = useMemo(() => ({ pref, setPref }), [pref, setPref]);
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider value={value}>
+      {children}
+      {fadeFrom !== null && (
+        <Animated.View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { backgroundColor: fadeFrom }, fadeStyle]}
+        />
+      )}
+    </ThemeContext.Provider>
+  );
 }

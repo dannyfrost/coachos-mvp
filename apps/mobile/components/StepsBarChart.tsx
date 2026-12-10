@@ -137,8 +137,8 @@ export default function StepsBarChart({ points }: StepsBarChartProps) {
         <Svg width="100%" height={SB_H} viewBox={`0 0 ${SB_W} ${SB_H}`}>
           <Defs>
             <LinearGradient id="stepsBarGrad" x1="0" y1="1" x2="0" y2="0">
-              <Stop offset="0%" stopColor={T.primaryLight} />
-              <Stop offset="100%" stopColor={T.primaryMid} />
+              <Stop offset="0%" stopColor={T.tile} />
+              <Stop offset="100%" stopColor={T.accent} />
             </LinearGradient>
           </Defs>
           {sbBars.map((b, i) => {
@@ -152,7 +152,7 @@ export default function StepsBarChart({ points }: StepsBarChartProps) {
                 w={Math.max(2, b.w)}
                 h={b.h}
                 rx={Math.min(3, b.w / 2)}
-                fill={isLast ? T.primary : 'url(#stepsBarGrad)'}
+                fill={isLast ? T.accent : 'url(#stepsBarGrad)'}
                 reduced={reduced}
               />
             );
@@ -197,11 +197,11 @@ const makeStyles = (T: Theme) =>
     fontFamily: fontFamily.headingExtraBold,
     fontWeight: '800',
     fontSize: 26,
-    color: T.onSurface,
+    color: T.ink,
   },
   avgText: {
     fontSize: 12,
-    color: T.muted,
+    color: T.inkSub,
     fontFamily: fontFamily.bodyRegular,
   },
   svgWrapper: {
@@ -216,19 +216,19 @@ const makeStyles = (T: Theme) =>
   },
   dateLabel: {
     fontSize: 10,
-    color: T.muted,
+    color: T.inkSub,
     fontFamily: fontFamily.bodyRegular,
   },
   singlePointHint: {
     fontSize: 10,
-    color: T.muted,
+    color: T.inkSub,
     fontFamily: fontFamily.bodyRegular,
     marginTop: 4,
     textAlign: 'center',
   },
   emptyText: {
     fontSize: 13,
-    color: T.muted,
+    color: T.inkSub,
     fontFamily: fontFamily.bodyRegular,
     marginTop: 4,
   },

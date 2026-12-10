@@ -43,6 +43,7 @@ import {
 import { SkeletonGroup, Pulse } from '../../components/Skeleton';
 import FadeInImage from '../../components/FadeInImage';
 import { notify } from '../../lib/haptics';
+import Reanimated, { ZoomIn } from 'react-native-reanimated';
 import { DEFAULT_PLAN_SLOTS, PlanSlot, completionCount, parsePlanSlots, rowSlot, slotKey } from '../../lib/mealSlots';
 import { useMealReminders } from '../../lib/useMealReminders';
 import { planReminders, DEFAULT_REMINDER_TIMES } from '../../lib/mealReminders';
@@ -664,7 +665,9 @@ export default function MealsScreen() {
                       <Image source={{ uri: card.photoUri }} style={styles.photoImg} />
                     ) : logged ? (
                       <>
-                        <Check size={24} color={T.onAccent} strokeWidth={3} />
+                        <Reanimated.View entering={T.reduceMotion ? undefined : ZoomIn.springify().damping(14)}>
+                          <Check size={24} color={T.onAccent} strokeWidth={3} />
+                        </Reanimated.View>
                         <Text style={[styles.photoText, { color: T.onAccent }]}>Logged</Text>
                       </>
                     ) : (

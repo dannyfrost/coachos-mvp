@@ -80,7 +80,7 @@ const makeStyles = (T: Theme) =>
   },
   countText: {
     fontSize: 12,
-    color: T.primary,
+    color: T.accent,
     fontFamily: fontFamily.bodyBold,
     fontWeight: '700',
   },
@@ -101,14 +101,14 @@ const makeStyles = (T: Theme) =>
     justifyContent: 'center',
   },
   squareFilled: {
-    backgroundColor: T.primary,
+    backgroundColor: T.accent,
   },
   squareEmpty: {
-    backgroundColor: T.surfaceLow,
+    backgroundColor: T.tileLow,
   },
   dayLabel: {
     fontSize: 10,
-    color: T.muted,
+    color: T.inkSub,
     fontFamily: fontFamily.bodySemiBold,
     fontWeight: '600',
   },

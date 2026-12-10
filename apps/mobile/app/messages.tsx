@@ -12,8 +12,9 @@ import {
   StyleSheet,
 } from 'react-native';
 import { router } from 'expo-router';
-import Animated, { FadeInDown } from 'react-native-reanimated';
+import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 import * as ImagePicker from 'expo-image-picker';
+import { notify, Haptics } from '../lib/haptics';
 import { ArrowUp, ChevronLeft, Plus } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -398,6 +399,23 @@ export default function MessagesScreen() {
     }
   };
 
+  // Failed send: composer shakes 3x, 4 px, 240 ms total. Reduce Motion: no shake, haptic stays.
+  const shake = useSharedValue(0);
+  useEffect(() => {
+    if (sendError === null) return;
+    notify(Haptics.NotificationFeedbackType.Error);
+    if (T.reduceMotion) return;
+    shake.value = withSequence(
+      withTiming(4, { duration: 20 }),
+      withTiming(-4, { duration: 40 }),
+      withTiming(4, { duration: 40 }),
+      withTiming(-4, { duration: 40 }),
+      withTiming(4, { duration: 40 }),
+      withTiming(0, { duration: 20 })
+    );
+  }, [sendError, T.reduceMotion, shake]);
+  const shakeStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
+
   return (
     <View style={{ flex: 1, backgroundColor: T.screenBg }}>
       <LinearGradient
@@ -553,7 +571,7 @@ export default function MessagesScreen() {
         </ScrollView>
       )}
 
-      <View style={[styles.composerContainer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+      <Animated.View style={[styles.composerContainer, { paddingBottom: Math.max(insets.bottom, 12) }, shakeStyle]}>
         {sendError !== null && (
           <Text style={styles.sendErrorText}>{sendError}</Text>
         )}
@@ -598,7 +616,7 @@ export default function MessagesScreen() {
             )}
           </PressableScale>
         </View>
-      </View>
+      </Animated.View>
       </KeyboardAvoidingView>
     </View>
   );
