@@ -94,6 +94,9 @@ import { weightSubmitError } from '../../lib/weightEvidence';
 import { isDailyLogSubmitted } from '../../lib/dailyLogReminders';
 import { cancelDailyLogReminders, useDailyLogReminder } from '../../lib/useDailyLogReminder';
 import CompletionRing from '../../components/CompletionRing';
+import BlockedBanner from '../../components/BlockedBanner';
+import PerfectDay from '../../components/PerfectDay';
+import { blockedMessage } from '../../lib/submitBlock';
 import TaskTiles from '../../components/TaskTiles';
 import StreakHero from '../../components/StreakHero';
 import WeightCaptureCamera from '../../components/WeightCaptureCamera';
@@ -294,6 +297,7 @@ export default function HomeScreen() {
 
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState(false);
+  const [showPerfect, setShowPerfect] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [unreadCount, setUnreadCount] = useState<number>(0);
   const [mealDescriptionFocused, setMealDescriptionFocused] = useState(false);
@@ -1591,6 +1595,17 @@ export default function HomeScreen() {
     },
   ];
 
+  const requiredAllDone = tasks.filter((t) => !t.optional).every((t) => t.done);
+  const perfectShownRef = useRef<string | null>(null);
+  useEffect(() => {
+    // Bonus screen once per day, only right after a successful submit with all three tasks done.
+    const day = getTodayISO();
+    if (submitSuccess && requiredAllDone && perfectShownRef.current !== day) {
+      perfectShownRef.current = day;
+      setShowPerfect(true);
+    }
+  }, [submitSuccess, requiredAllDone]);
+
   const doneCount = tasks.filter((t) => t.done).length;
   const allTasksDone = doneCount === tasks.length;
   const nextTask = tasks.find((t) => !t.done && !t.optional) ?? tasks.find((t) => !t.done);
@@ -1718,6 +1733,7 @@ export default function HomeScreen() {
           onOpenChat={() => router.push('/messages')}
           coachInitials={coachInitials}
         />
+        <PerfectDay visible={showPerfect} streak={streak} onClose={() => setShowPerfect(false)} />
 
         {fetchError && (
           <View style={styles.errorBanner}>
@@ -1781,6 +1797,11 @@ export default function HomeScreen() {
                 </TouchableOpacity>
               </TouchableOpacity>
             )}
+
+            {blocked && !submitSuccess && (() => {
+              const m = blockedMessage(userStatus, subStatus);
+              return m ? <BlockedBanner title={m.title} body={m.body} /> : null;
+            })()}
 
             <TaskTiles
               tiles={[
