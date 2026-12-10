@@ -216,6 +216,7 @@ export default function HomeScreen() {
   const [todayLog, setTodayLog] = useState<DailyLogRow | null>(null);
   const [yesterdayLog, setYesterdayLog] = useState<DailyLogRow | null>(null);
   const [streak, setStreak] = useState(0);
+  const streakReqRef = useRef(0); // latest-wins guard for overlapping streak fetches
   const [weekDotsData, setWeekDotsData] = useState<WeekDot[]>(() => weekDots([]));
   // Separate from todayLog, which a failed refetch nulls: that must not re-arm today's reminder.
   const [submittedDay, setSubmittedDay] = useState<string | null | undefined>(undefined);
@@ -487,8 +488,9 @@ export default function HomeScreen() {
       setYesterdayLog(yesterdayRow);
       if (!logsResult.error) setWeekDotsData(weekDots(allLogs, todayISO));
 
+      const streakReq = ++streakReqRef.current;
       void fetchStreak(supabase, uid, todayISO).then((n) => {
-        if (n !== null) setStreak(n);
+        if (n !== null && streakReq === streakReqRef.current) setStreak(n);
       });
 
       if (todayRow) {
@@ -1600,15 +1602,25 @@ export default function HomeScreen() {
   useEffect(() => {
     // Bonus screen once per day, only right after a successful submit with all three tasks done.
     const day = getTodayISO();
-    if (submitSuccess && requiredAllDone && perfectShownRef.current !== day) {
+    if (submitSuccess && requiredAllDone && submittedDay === day && perfectShownRef.current !== day && userId) {
       perfectShownRef.current = day;
-      setShowPerfect(true);
+      // Show the number only after the post-submit streak lands, so it never flips from the old value.
+      const req = ++streakReqRef.current;
+      void fetchStreak(createMobileSupabaseClient(), userId, day)
+        .then((n) => {
+          if (n !== null && req === streakReqRef.current) setStreak(n);
+        })
+        .finally(() => setShowPerfect(true));
     }
-  }, [submitSuccess, requiredAllDone]);
+  }, [submitSuccess, requiredAllDone, submittedDay, userId]);
 
   // Submit pulse: number full, log not sent yet. Reduce Motion: orange only.
   const readyToSend =
-    requiredAllDone && !submitSuccess && !isSubmitBlocked(userStatus, subStatus) && !submitting;
+    requiredAllDone &&
+    !submitSuccess &&
+    submittedDay !== getTodayISO() &&
+    !isSubmitBlocked(userStatus, subStatus) &&
+    !submitting;
   const pulse = useSharedValue(1);
   useEffect(() => {
     if (readyToSend && !T.reduceMotion) {

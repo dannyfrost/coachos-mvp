@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Platform } from 'react-native';
 import { Canvas, Group, Rect, Text as SkText, matchFont } from '@shopify/react-native-skia';
 import {
   Easing,
@@ -51,10 +51,11 @@ export default function StreakHero({
 
   const label = String(streak);
   const font = useMemo(
-    () => matchFont({ fontFamily: 'System', fontSize: FONT_SIZE, fontWeight: '800' }),
+    () => matchFont({ fontFamily: Platform.select({ ios: 'Helvetica', default: 'sans-serif' }) as string, fontSize: FONT_SIZE, fontWeight: '800' }),
     []
   );
-  const textW = font.measureText(label).width;
+  // Fallback width if the platform font manager returns no typeface.
+  const textW = font?.measureText?.(label)?.width || label.length * FONT_SIZE * 0.6;
   const canvasW = Math.max(textW + 8, 80);
 
   const pct = total > 0 ? Math.min(1, done / total) : 0;
@@ -101,10 +102,14 @@ export default function StreakHero({
 
       <View style={{ width: canvasW, height: CANVAS_H }}>
         <Canvas style={{ width: canvasW, height: CANVAS_H }}>
+          {font ? (
+          <>
           <SkText x={0} y={CANVAS_H - 12} text={label} font={font} color={T.track} />
           <Group clip={clip}>
             <SkText x={0} y={CANVAS_H - 12} text={label} font={font} color={T.gold} />
           </Group>
+          </>
+          ) : null}
         </Canvas>
       </View>
       <Text style={styles.caption}>{caption}</Text>

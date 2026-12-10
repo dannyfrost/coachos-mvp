@@ -31,24 +31,34 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   prefRef.current = pref;
   const fadeStyle = useAnimatedStyle(() => ({ opacity: fade.value }));
 
-  const setPref = useCallback((p: ThemePref) => {
-    const prev = prefRef.current;
-    setPrefState(p);
-    AsyncStorage.setItem(THEME_PREF_KEY, p).catch(() => {});
-    if (p === prev) return;
+  // Reduce Motion cached synchronously so the overlay can go up in the same tick as the theme swap.
+  const reduceRef = useRef(false);
+  useEffect(() => {
     AccessibilityInfo.isReduceMotionEnabled?.()
-      .then((reduce) => {
-        if (reduce) return;
-        // Lazy require: design-system imports this file, so a top-level import would be circular.
-        // eslint-disable-next-line @typescript-eslint/no-require-imports
-        const ds = require('./design-system') as typeof import('./design-system');
-        setFadeFrom((prev === 'dark' ? ds.darkTheme : ds.lightTheme).screenBg);
-        fade.value = 1;
-        fade.value = withTiming(0, { duration: 300 }, (done) => {
-          if (done) runOnJS(setFadeFrom)(null);
-        });
+      .then((v) => {
+        reduceRef.current = !!v;
       })
       .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener?.('reduceMotionChanged', (v: boolean) => {
+      reduceRef.current = !!v;
+    });
+    return () => sub?.remove?.();
+  }, []);
+
+  const setPref = useCallback((p: ThemePref) => {
+    const prev = prefRef.current;
+    if (p !== prev && !reduceRef.current) {
+      // Lazy require: design-system imports this file, so a top-level import would be circular.
+      // eslint-disable-next-line @typescript-eslint/no-require-imports
+      const ds = require('./design-system') as typeof import('./design-system');
+      setFadeFrom((prev === 'dark' ? ds.darkTheme : ds.lightTheme).screenBg);
+      fade.value = 1;
+      fade.value = withTiming(0, { duration: 300 }, (done) => {
+        if (done) runOnJS(setFadeFrom)(null);
+      });
+    }
+    setPrefState(p);
+    AsyncStorage.setItem(THEME_PREF_KEY, p).catch(() => {});
   }, [fade]);
 
   const value = useMemo(() => ({ pref, setPref }), [pref, setPref]);
