@@ -1,18 +1,11 @@
 import type { Metadata, Viewport } from 'next'
-import { Fraunces, Public_Sans } from 'next/font/google'
+import { Archivo } from 'next/font/google'
 import './globals.css'
 
-const fraunces = Fraunces({
+const archivo = Archivo({
   subsets: ['latin'],
-  weight: ['500', '600', '700'],
-  variable: '--font-fraunces',
-  display: 'swap',
-})
-
-const publicSans = Public_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-public-sans',
+  axes: ['wdth'],
+  variable: '--font-archivo',
   display: 'swap',
 })
 
@@ -29,14 +22,20 @@ export const viewport: Viewport = {
   interactiveWidget: 'resizes-content',
 }
 
+// Runs before first paint so night mode never flashes white.
+const themeScript = `try{var t=localStorage.getItem('theme');if(t==='night'||(!t&&matchMedia('(prefers-color-scheme: dark)').matches))document.documentElement.dataset.theme='night'}catch(e){}`
+
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" className={`${fraunces.variable} ${publicSans.variable}`}>
-      <body style={{ background: '#ffffff' }}>{children}</body>
+    <html lang="en" className={archivo.variable} suppressHydrationWarning>
+      <body>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {children}
+      </body>
     </html>
   )
 }

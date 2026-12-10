@@ -7,6 +7,182 @@ html, body {
   margin: 0;
 }
 
+/* Day / night tokens from the approved mockups. T in lib/design-system maps here. */
+:root {
+  --bg: #fff;
+  --ink: #0b0f2e;
+  --mute: #5b6080;
+  --rule: #e3e5ee;
+  --hi: #f3f5ff;
+  --line: #2430ff;
+  --bad: #d92c1f;
+  --ok: #0f7a52;
+  --warn: #9a5b00;
+  color-scheme: light;
+}
+:root[data-theme='night'] {
+  --bg: #0a0e2a;
+  --ink: #f2f4ff;
+  --mute: #969cc6;
+  --rule: #1f2550;
+  --hi: #121846;
+  --line: #7c8bff;
+  --bad: #ff6b5c;
+  --ok: #4fd6a0;
+  --warn: #ffc25c;
+  color-scheme: dark;
+}
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-archivo), system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+button, input, select, textarea {
+  font-family: inherit;
+}
+:focus-visible {
+  outline: 2px solid var(--line);
+  outline-offset: 2px;
+}
+
+/* Top navigation (>=768px). Phones use the bottom bar. */
+.topnav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 52px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--rule);
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+.topnav-brand {
+  margin-right: auto;
+  padding-right: 16px;
+  font-size: 15px;
+  font-weight: 800;
+  font-stretch: 125%;
+  white-space: nowrap;
+}
+.topnav a, .topnav button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 11px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--mute);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.topnav a:hover, .topnav button:hover, .topnav a[aria-current] {
+  color: var(--ink);
+}
+.topnav a[aria-current] {
+  border-bottom-color: var(--line);
+}
+
+/* Shared screen parts from the mockups. Reuse these on every coach screen. */
+.screen {
+  padding-bottom: 24px;
+}
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--rule);
+}
+.qtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 22px;
+  margin-right: auto;
+}
+.qtabs button {
+  padding: 0 0 3px;
+  border: 0;
+  border-bottom: 4px solid transparent;
+  background: none;
+  color: var(--mute);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  cursor: pointer;
+}
+.qtabs sup {
+  margin-left: 3px;
+  font-size: 12px;
+}
+.qtabs button[aria-pressed='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--line);
+}
+/* Row grid: set gridTemplateColumns per screen with --cols. */
+.r {
+  display: grid;
+  grid-template-columns: var(--cols);
+  gap: 12px;
+  align-items: center;
+  min-height: 46px;
+  padding: 4px 24px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 13px;
+}
+.r > * {
+  min-width: 0;
+}
+.r.cols {
+  min-height: 30px;
+  color: var(--mute);
+  font-size: 12px;
+  font-weight: 600;
+}
+.r:not(.cols):hover {
+  background: var(--hi);
+}
+.cut {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mute { color: var(--mute); }
+.bad { color: var(--bad); }
+.b {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 12px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: none;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.b:hover { background: var(--ink); color: var(--bg); }
+.b.main { background: var(--line); border-color: var(--line); color: var(--bg); }
+.b:disabled { opacity: 0.5; cursor: default; }
+.empty {
+  padding: 32px 24px;
+  color: var(--mute);
+  font-size: 14px;
+}
+@media (max-width: 767px) {
+  .bar, .r, .empty { padding-left: 14px; padding-right: 14px; }
+  .qtabs button { font-size: 16px; }
+}
+
 /* Stat-tile / small card grids: reflow column count by available width,
    no breakpoints needed. */
 .grid-stats {
@@ -82,7 +258,7 @@ html, body {
 }
 @media (hover: hover) {
   .attention-row:hover {
-    background: #f2f4f6;
+    background: var(--hi);
   }
 }
 
@@ -92,9 +268,9 @@ html, body {
   flex-wrap: wrap;
   gap: 28px;
   padding: 14px 20px;
-  background: #fff;
-  border: 1px solid rgba(25, 28, 30, 0.07);
-  border-radius: 12px;
+  background: var(--bg);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
 }
 
 /* Login/signup card: fills width on phones instead of a fixed pixel size. */
@@ -102,53 +278,21 @@ html, body {
   width: 100%;
 }
 
-/* Coach shell: sidebar becomes an off-canvas drawer below tablet width,
-   then a bottom bar below phone width. */
-.shell-hamburger {
-  display: none;
-}
-.shell-overlay {
-  display: none;
-}
 .shell-overlay-more {
   display: none;
 }
-.shell-bottombar {
+.shell-bottombar,
+.shell-topbar {
   display: none;
-}
-
-/* 768-1099px: overlay drawer (COACHOS.md's spec range — was max-width:860px) */
-@media (max-width: 1099px) {
-  .shell-sidebar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    bottom: 0;
-    z-index: 40;
-    overflow-y: auto;
-    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left);
-    transform: translateX(-100%);
-    transition: transform 0.18s ease;
-  }
-  .shell-sidebar.is-open {
-    transform: translateX(0);
-  }
-  .shell-hamburger {
-    display: flex;
-  }
-  .shell-overlay.is-open {
-    display: block;
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.4);
-    z-index: 30;
-  }
 }
 
 /* <768px: bottom bar replaces the sidebar/drawer entirely */
 @media (max-width: 767px) {
-  .shell-hamburger {
+  .topnav {
     display: none;
+  }
+  .shell-topbar {
+    display: flex;
   }
   .shell-bottombar {
     display: flex;
@@ -159,7 +303,7 @@ html, body {
     right: 0;
     bottom: 0;
     z-index: 40;
-    border-top: 1px solid rgba(25,28,30,0.07);
+    border-top: 1px solid var(--rule);
   }
   .shell-overlay-more.is-open {
     display: block;
@@ -191,45 +335,15 @@ html, body {
   }
 }
 
-/* Liquid-glass chrome. Floating navigation/controls ONLY — never content
-   (apple-design liquid-glass.md: glass belongs to the functional layer).
-   Translucent fill + backdrop blur + saturation, with an opaque fallback
-   under Reduce Transparency so it never fights accessibility settings. */
-.shell-glass-bar {
-  background: rgba(255, 255, 255, 0.72);
-  -webkit-backdrop-filter: blur(24px) saturate(1.4);
-  backdrop-filter: blur(24px) saturate(1.4);
-}
-.shell-glass-panel {
-  background: rgba(247, 249, 251, 0.82);
-  -webkit-backdrop-filter: blur(20px) saturate(1.3);
-  backdrop-filter: blur(20px) saturate(1.3);
-  border-right: 1px solid rgba(25, 28, 30, 0.07);
+.shell-bar {
+  background: var(--bg);
 }
 .shell-topbar {
-  border-bottom: 1px solid rgba(25, 28, 30, 0.07);
+  border-bottom: 1px solid var(--rule);
 }
 .shell-sheet {
-  box-shadow: 0 -8px 24px rgba(16, 24, 40, 0.12);
-}
-@media (prefers-reduced-transparency: reduce) {
-  .shell-glass-bar {
-    background: #ffffff;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-  .shell-glass-panel {
-    background: #f2f4f6;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-  }
-}
-
-/* Nav item hover (pointer only) — subtle, no layout shift. */
-@media (hover: hover) {
-  .shell-navitem:not([aria-current]):hover {
-    background: rgba(0, 72, 141, 0.06) !important;
-  }
+  background: var(--bg);
+  border-top: 1px solid var(--rule);
 }
 
 /* Loading skeleton (see Skeleton in lib/design-system). Static fill by default;
@@ -237,14 +351,14 @@ html, body {
 .sk {
   position: relative;
   overflow: hidden;
-  background: #eceef1;
+  background: var(--hi);
 }
 .sk::after {
   content: "";
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.65), transparent);
+  background: linear-gradient(90deg, transparent, var(--rule), transparent);
 }
 @media (prefers-reduced-motion: no-preference) {
   .sk::after {
@@ -498,7 +612,7 @@ html:has(.shell-chat) body {
     display: block;
     font-size: 11px;
     font-weight: 600;
-    color: #9ca3af;
+    color: var(--mute);
     margin-bottom: 2px;
   }
   .rt-wrap {
