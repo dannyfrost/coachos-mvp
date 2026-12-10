@@ -14,7 +14,7 @@ import {
 import { router } from 'expo-router';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import * as ImagePicker from 'expo-image-picker';
-import { ChevronLeft, Plus } from 'lucide-react-native';
+import { ArrowUp, ChevronLeft, Plus } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { createMobileSupabaseClient } from '@coaching/supabase/mobile';
@@ -417,7 +417,7 @@ export default function MessagesScreen() {
           accessibilityLabel="Go back"
           hitSlop={8}
         >
-          <ChevronLeft size={28} color={T.primary} />
+          <ChevronLeft size={28} color={T.onHero} />
         </TouchableOpacity>
         <Avatar initials={initialsOf(coachName)} size={40} style={{ borderRadius: 13 }} />
         <View style={styles.headerText}>
@@ -540,7 +540,7 @@ export default function MessagesScreen() {
                       {isMine && (
                         <IconDoubleCheck
                           size={14}
-                          color={m.read_at ? T.primary : T.muted}
+                          color={m.read_at ? T.accent : T.inkSub}
                           strokeWidth={2.25}
                         />
                       )}
@@ -566,9 +566,9 @@ export default function MessagesScreen() {
             accessibilityLabel="Attach photo"
           >
             {attaching ? (
-              <ActivityIndicator size="small" color={T.muted} />
+              <ActivityIndicator size="small" color={T.inkSub} />
             ) : (
-              <Plus size={22} color={T.muted} />
+              <Plus size={22} color={T.accent} />
             )}
           </PressableScale>
           <TextInput
@@ -579,26 +579,24 @@ export default function MessagesScreen() {
               setSendError(null);
             }}
             placeholder="Type a message..."
-            placeholderTextColor={T.muted}
+            placeholderTextColor={T.inkSub}
             multiline
             maxLength={2000}
             returnKeyType="default"
           />
-          <Btn
-            variant="primary"
-            small
+          <PressableScale
+            style={[styles.sendBtn, (sending || !draft.trim()) && styles.sendBtnOff]}
             onPress={handleSend}
             disabled={sending || !draft.trim()}
-            busy={sending}
+            accessibilityRole="button"
             accessibilityLabel="Send message"
-            style={styles.sendBtn}
           >
             {sending ? (
-              <ActivityIndicator size="small" color={T.onPrimary} />
+              <ActivityIndicator size="small" color={T.onAccent} />
             ) : (
-              'Send'
+              <ArrowUp size={22} color={T.onAccent} strokeWidth={2.5} />
             )}
-          </Btn>
+          </PressableScale>
         </View>
       </View>
       </KeyboardAvoidingView>
@@ -616,8 +614,9 @@ const makeStyles = (T: Theme) =>
     alignItems: 'center',
     gap: 12,
     borderBottomWidth: 1,
-    borderBottomColor: T.glassBorder,
-    backgroundColor: T.glassFill,
+    backgroundColor: T.hero,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
   },
   headerText: {
     flex: 1,
@@ -626,12 +625,12 @@ const makeStyles = (T: Theme) =>
     fontSize: 17,
     fontFamily: fontFamily.headingExtraBold,
     fontWeight: '800',
-    color: T.onSurface,
+    color: T.onHero,
   },
   onlineText: {
     fontSize: 12,
     fontFamily: fontFamily.bodyMedium,
-    color: T.success,
+    color: T.gold,
     marginTop: 1,
   },
   loadingContainer: {
@@ -730,14 +729,12 @@ const makeStyles = (T: Theme) =>
     paddingBottom: 2,
   },
   bubbleMine: {
-    backgroundColor: T.primary,
+    backgroundColor: T.accent,
     borderBottomRightRadius: 5,
   },
   bubbleTheirs: {
-    backgroundColor: T.cardFill,
+    backgroundColor: T.sheet,
     borderBottomLeftRadius: 5,
-    borderWidth: 1,
-    borderColor: T.glassBorder,
   },
   bubbleText: {
     fontSize: 15,
@@ -745,10 +742,10 @@ const makeStyles = (T: Theme) =>
     lineHeight: 21,
   },
   bubbleTextMine: {
-    color: T.onPrimary,
+    color: T.onAccent,
   },
   bubbleTextTheirs: {
-    color: T.onSurface,
+    color: T.ink,
   },
   bubbleFooter: {
     flexDirection: 'row',
@@ -768,18 +765,16 @@ const makeStyles = (T: Theme) =>
     fontFamily: fontFamily.bodyRegular,
   },
   bubbleTimeMine: {
-    color: T.muted,
+    color: T.inkSub,
   },
   bubbleTimeTheirs: {
-    color: T.muted,
+    color: T.inkSub,
   },
   composerContainer: {
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: Platform.OS === 'ios' ? 16 : 12,
-    borderTopWidth: 1,
-    borderTopColor: T.glassBorder,
-    backgroundColor: T.glassFill,
+    backgroundColor: T.sheet,
   },
   composerRow: {
     flexDirection: 'row',
@@ -788,16 +783,14 @@ const makeStyles = (T: Theme) =>
   },
   composerInput: {
     flex: 1,
-    backgroundColor: T.surfaceLow,
+    backgroundColor: T.tile,
     borderRadius: 22,
-    borderWidth: 1,
-    borderColor: T.glassBorder,
     paddingHorizontal: 16,
     paddingTop: 10,
     paddingBottom: 10,
     fontSize: 15,
     fontFamily: fontFamily.bodyRegular,
-    color: T.onSurface,
+    color: T.ink,
     maxHeight: 100,
     minHeight: 44,
   },
@@ -805,18 +798,19 @@ const makeStyles = (T: Theme) =>
     width: 44,
     height: 44,
     borderRadius: 22,
-    backgroundColor: T.surfaceLow,
-    borderWidth: 1,
-    borderColor: T.glassBorder,
+    backgroundColor: T.tile,
     alignItems: 'center',
     justifyContent: 'center',
   },
   sendBtn: {
+    width: 44,
+    height: 44,
     borderRadius: 22,
-    minHeight: 44,
+    backgroundColor: T.accent,
+    alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
   },
+  sendBtnOff: { opacity: 0.4 },
   sendErrorText: {
     color: T.red,
     fontFamily: fontFamily.bodyMedium,
