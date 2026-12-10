@@ -102,8 +102,15 @@ export function Shell({
     setMoreOpen(false)
   }, [pathname])
 
+  // Re-applied, not just read: a hydration mismatch makes React rebuild <html> without data-theme.
   useEffect(() => {
-    setNight(document.documentElement.dataset.theme === 'night')
+    let saved: string | null = null
+    try {
+      saved = localStorage.getItem('theme')
+    } catch {}
+    const isNight = saved ? saved === 'night' : window.matchMedia('(prefers-color-scheme: dark)').matches
+    if (isNight) document.documentElement.dataset.theme = 'night'
+    setNight(isNight)
   }, [])
 
   function toggleTheme() {

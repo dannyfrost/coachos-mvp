@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createSupabaseBrowserClient } from '@coaching/supabase/browser'
-import { T, shadow, font, Btn, FieldLabel, inputStyle } from '../../lib/design-system'
+import s from '../login/auth.module.css'
 
 export default function SignupPage() {
   const router = useRouter()
@@ -54,55 +54,17 @@ export default function SignupPage() {
   }
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        justifyContent: 'center',
-        alignItems: 'center',
-        minHeight: '100dvh',
-        background: T.surface,
-        fontFamily: font.body,
-        padding: '2rem 16px',
-      }}
-    >
-      <form
-        onSubmit={handleSubmit}
-        className="auth-card"
-        style={{ maxWidth: 400, padding: '2.5rem', background: T.white, borderRadius: 8, border: `1px solid ${T.border}`, boxShadow: shadow.float }}
-      >
-        <div
-          style={{
-            fontSize: 11,
-            fontWeight: 700,
-            letterSpacing: '0.1em',
-            color: T.primary,
-            textTransform: 'uppercase',
-            marginBottom: 6,
-          }}
-        >
-          CoachOS
-        </div>
-        <h1 style={{ margin: '0 0 1.5rem', fontFamily: font.heading, fontWeight: 800, fontSize: 22, color: T.onSurface }}>
-          Create your coach account
-        </h1>
+    <main className={s.page}>
+      <form onSubmit={handleSubmit} className={s.form}>
+        <div className={s.brand}>CoachOS</div>
+        <h1 className={s.title}>Create your coach account</h1>
         {error && (
-          <div
-            style={{
-              background: T.redBg,
-              color: T.red,
-              padding: '0.75rem',
-              borderRadius: 8,
-              marginBottom: '1rem',
-              fontSize: 13,
-              fontWeight: 600,
-            }}
-          >
+          <p role="alert" className={`${s.error} bad`}>
             {error}
-          </div>
+          </p>
         )}
-
-        <div style={{ marginBottom: '1rem' }}>
-          <FieldLabel>Full name</FieldLabel>
+        <label className={s.field}>
+          Full name
           <input
             type="text"
             value={fullName}
@@ -111,12 +73,10 @@ export default function SignupPage() {
             minLength={2}
             maxLength={100}
             autoComplete="name"
-            style={inputStyle}
           />
-        </div>
-
-        <div style={{ marginBottom: '1rem' }}>
-          <FieldLabel>Workspace name</FieldLabel>
+        </label>
+        <label className={s.field}>
+          Workspace name
           <input
             type="text"
             value={workspaceName}
@@ -124,24 +84,20 @@ export default function SignupPage() {
             required
             minLength={2}
             maxLength={50}
-            style={inputStyle}
           />
-        </div>
-
-        <div style={{ marginBottom: '1rem' }}>
-          <FieldLabel>Email</FieldLabel>
+        </label>
+        <label className={s.field}>
+          Email
           <input
             type="email"
             value={email}
             onChange={e => setEmail(e.target.value)}
             required
             autoComplete="email"
-            style={inputStyle}
           />
-        </div>
-
-        <div style={{ marginBottom: '1rem' }}>
-          <FieldLabel>Password</FieldLabel>
+        </label>
+        <label className={s.field}>
+          Password
           <input
             type="password"
             value={password}
@@ -149,25 +105,21 @@ export default function SignupPage() {
             required
             minLength={8}
             autoComplete="new-password"
-            style={inputStyle}
           />
-        </div>
-
-        <div style={{ marginBottom: '1.75rem' }}>
-          <FieldLabel>Invitation code</FieldLabel>
+        </label>
+        <label className={s.field}>
+          Invitation code
           <input
             type="text"
             value={inviteCode}
             onChange={e => setInviteCode(e.target.value)}
             required
-            style={inputStyle}
           />
-        </div>
-
-        <Btn type="submit" full disabled={loading} pending={loading}>
+        </label>
+        <button type="submit" className={`b main ${s.submit}`} disabled={loading}>
           {loading ? 'Creating account...' : 'Create account'}
-        </Btn>
+        </button>
       </form>
-    </div>
+    </main>
   )
 }

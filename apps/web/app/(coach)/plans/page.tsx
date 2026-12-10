@@ -30,7 +30,7 @@ export default async function PlansPage() {
 
   if (plansError) {
     console.error('plans fetch error', plansError)
-    return <p style={{ padding: 24, color: '#991b1b' }}>Failed to load plans.</p>
+    return <p className="empty bad">Failed to load plans.</p>
   }
 
   const activePlanIds = new Set((activeAssignments ?? []).map(a => a.plan_id))

@@ -1,0 +1,143 @@
+.find {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.field {
+  min-width: 0;
+  padding: 6px 10px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 13px;
+}
+.invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--hi);
+  font-size: 13px;
+}
+.invite .field {
+  flex: 0 1 240px;
+}
+.error {
+  margin: 0;
+  padding: 8px 24px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 13px;
+}
+.row {
+  --cols: minmax(180px, 2fr) 90px 100px 112px 90px minmax(120px, 1fr) 176px;
+}
+.sort {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mute);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.sort[aria-pressed='true'] {
+  color: var(--ink);
+}
+.sort[aria-pressed='true']::after {
+  content: ' ↓';
+}
+.who {
+  color: inherit;
+  text-decoration: none;
+}
+.who strong,
+.who small {
+  display: block;
+}
+.who strong {
+  font-size: 14px;
+}
+.who small {
+  font-size: 11px;
+}
+.warn {
+  color: var(--warn);
+  font-weight: 700;
+}
+.badText {
+  color: var(--bad);
+  font-weight: 700;
+}
+.acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.danger:global(.b) {
+  border-color: var(--bad);
+  background: var(--bad);
+  color: var(--bg);
+}
+.narrow {
+  display: none;
+}
+
+/* Below the width where seven columns fit, each row wraps: name and health, then details, then actions. */
+@media (max-width: 959px) {
+  .screen .row:global(.r) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  .row > .who {
+    order: -2;
+    flex: 1 1 60%;
+  }
+  .row > .health {
+    order: -1;
+    margin-left: auto;
+  }
+  .status,
+  .assistant,
+  .log,
+  .sub {
+    font-size: 12px;
+  }
+  .row > .acts {
+    flex-basis: 100%;
+    justify-content: flex-start;
+    margin-top: 4px;
+  }
+  .narrow {
+    display: inline;
+  }
+  .head > span {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .invite,
+  .error {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .find {
+    width: 100%;
+  }
+  .find input {
+    flex: 1 1 100%;
+  }
+}
+/* Clear the fixed phone tab bar. */
+@media (max-width: 767px) {
+  .screen:global(.screen) {
+    padding-bottom: calc(var(--bottombar) + 16px);
+  }
+}

@@ -3,6 +3,7 @@ import { cookies } from 'next/headers';
 import { createSupabaseServerClient } from '@coaching/supabase/ssr-server';
 import { createServiceRoleClient } from '@coaching/supabase/server';
 import ClientProfileClient, { type ClientProfileClientProps } from './_components/ClientProfileClient';
+import { LOG_LIMIT } from './_components/days';
 
 export default async function ClientProfilePage({ params }: { params: { id: string } }) {
   const cookieStore = cookies();
@@ -64,7 +65,7 @@ export default async function ClientProfilePage({ params }: { params: { id: stri
       .select('id, log_date, steps, weight, meal_description, meal_photo_key, questions, weight_photo_key')
       .eq('client_id', params.id)
       .order('log_date', { ascending: false })
-      .limit(30),
+      .limit(LOG_LIMIT),
 
     supabase
       .from('plan_assignments')
@@ -90,7 +91,7 @@ export default async function ClientProfilePage({ params }: { params: { id: stri
       .select('id, log_date, meal_type, slot, description, photo_key')
       .eq('client_id', params.id)
       .order('log_date', { ascending: false })
-      .limit(60),
+      .limit(300), // 30 days at up to 10 meals each, so no day shows a false "No entry"
   ]);
 
   if (!platformUser) redirect('/clients');

@@ -18,13 +18,13 @@ export default async function ConversationPage({ params }: { params: { participa
   if (!user) redirect('/login')
 
   const [{ data: participant }, { data: rawMessages, error: msgError }] = await Promise.all([
-    supabase.from('platform_users').select('full_name').eq('id', params.participantId).single(),
+    supabase.from('platform_users').select('full_name, role_type').eq('id', params.participantId).single(),
     supabase.rpc('get_conversation', { p_participant_id: params.participantId }),
   ])
 
   if (msgError) {
     console.error('get_conversation error', msgError)
-    return <p style={{ padding: 24, color: '#991b1b' }}>Failed to load conversation.</p>
+    return <p className="empty bad">Failed to load conversation.</p>
   }
 
   const messages: MessageRow[] = (rawMessages ?? [])
@@ -43,6 +43,7 @@ export default async function ConversationPage({ params }: { params: { participa
     <ConversationClient
       participantId={params.participantId}
       participantName={participant?.full_name ?? 'Unknown'}
+      isClient={participant?.role_type === 'client'}
       currentUserId={user.id}
       initialMessages={messages}
     />

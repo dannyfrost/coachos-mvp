@@ -1,10 +1,12 @@
 'use client'
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, Paperclip } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@coaching/supabase/browser'
-import { T, font, Btn } from '../../../../../lib/design-system'
+import { Btn } from '../../../../../lib/design-system'
+import { clock, withDays } from '../../_lib/format'
+import styles from '../../_components/messages.module.css'
 
 export type MessageRow = {
   id: string
@@ -14,10 +16,6 @@ export type MessageRow = {
   image_path: string | null
   read_at: string | null
   created_at: string
-}
-
-function fmtTime(iso: string): string {
-  return new Date(iso).toLocaleString([], { day: '2-digit', month: 'short', hour: 'numeric', minute: '2-digit' })
 }
 
 // Swaps a stored tenant-media key for a short-lived signed URL via the same
@@ -49,21 +47,22 @@ function ChatImage({ path, token }: { path: string; token: string | null }) {
     }
   }, [path, token])
 
-  if (failed) return <div style={{ fontSize: 12, color: T.muted, padding: 8 }}>Photo unavailable</div>
-  if (!url)
-    return <div style={{ width: 200, height: 200, borderRadius: 10, background: T.surfaceLow }} aria-label="Loading photo" />
+  if (failed) return <div className={styles.imgFailed}>Photo unavailable</div>
+  if (!url) return <div className={`${styles.img} ${styles.imgLoading}`} aria-label="Loading photo" />
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src={url} alt="Shared photo" style={{ width: 200, height: 200, objectFit: 'cover', borderRadius: 10, display: 'block' }} />
+  return <img src={url} alt="Shared photo" className={styles.img} />
 }
 
 export default function ConversationClient({
   participantId,
   participantName,
+  isClient,
   currentUserId,
   initialMessages,
 }: {
   participantId: string
   participantName: string
+  isClient: boolean
   currentUserId: string
   initialMessages: MessageRow[]
 }) {
@@ -200,6 +199,7 @@ export default function ConversationClient({
       setMessages(prev => [...prev, sent])
       // Keep anything typed while the request was in flight.
       setDraft(d => (d.startsWith(content) ? d.slice(content.length) : d))
+      router.refresh() // the list beside the chat shows the last message
     } catch {
       setError('Could not send message. Your text is kept; try again.')
     } finally {
@@ -259,6 +259,7 @@ export default function ConversationClient({
       arrivedRef.current.add((data[0] as MessageRow).id)
       pinnedRef.current = true
       setMessages(prev => [...prev, data[0] as MessageRow])
+      router.refresh()
     } catch {
       setError('Could not send photo. Try again.')
     } finally {
@@ -287,93 +288,63 @@ export default function ConversationClient({
 
   return (
     <div className="chat">
-      <div className="chat-head" style={{ display: 'flex', alignItems: 'center', gap: 4, borderBottom: `1px solid ${T.border}`, background: T.white }}>
-        <a href="/messages" aria-label="Back to Messages" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 44, height: 44, marginLeft: -12, flexShrink: 0, color: T.primary }}>
+      <div className={`chat-head ${styles.chatHead}`}>
+        <a href="/messages" aria-label="Back to Messages" className={styles.back}>
           <ArrowLeft size={20} aria-hidden />
         </a>
-        <div style={{ fontFamily: font.heading, fontWeight: 800, fontSize: 16, color: T.onSurface, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{participantName}</div>
+        <h2 className="cut">{participantName}</h2>
+        {isClient && (
+          <a href={`/clients/${participantId}`} className="b tap">Open client file</a>
+        )}
       </div>
 
       <div
         ref={listRef}
-        className="chat-list"
+        className={`chat-list ${styles.msgs}`}
         onScroll={e => {
           const el = e.currentTarget
           // A scroll caused by the list resizing is not the reader scrolling away.
           if (el.clientHeight !== listHeightRef.current) return
           pinnedRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40
         }}
-        style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
       >
         {hasMore && (
-          <button
-            onClick={handleLoadOlder}
-            disabled={loadingOlder}
-            style={{
-              alignSelf: 'center',
-              flexShrink: 0,
-              background: 'none',
-              border: 'none',
-              color: T.primary,
-              fontSize: 12,
-              fontWeight: 600,
-              cursor: 'pointer',
-              marginBottom: 8,
-            }}
-          >
+          <button type="button" onClick={handleLoadOlder} disabled={loadingOlder} className={styles.older}>
             {loadingOlder ? 'Loading…' : 'Load older messages'}
           </button>
         )}
+        {messages.length === 0 && <div className={styles.dayLabel}>No messages yet</div>}
 
-        {messages.map(m => {
+        {withDays(messages).map(({ message: m, day }) => {
           const isMine = m.sender_id === currentUserId
           return (
-            <div key={m.id} className={arrivedRef.current.has(m.id) ? 'enter' : undefined} style={{ display: 'flex', justifyContent: isMine ? 'flex-end' : 'flex-start' }}>
-              <div
-                className="chat-bubble"
-                style={{
-                  background: isMine ? T.primary : T.surfaceLow,
-                  color: isMine ? '#fff' : T.onSurface,
-                  borderRadius: 8,
-                  padding: m.image_path ? 4 : '9px 14px',
-                }}
-              >
-                {m.image_path && <ChatImage path={m.image_path} token={token} />}
-                {m.content && (
-                  <div style={{ fontSize: 14, lineHeight: 1.5, padding: m.image_path ? '6px 10px 2px' : 0 }}>{m.content}</div>
-                )}
-                <div style={{ fontSize: 10, opacity: 0.7, marginTop: 3, textAlign: 'right', padding: m.image_path ? '0 8px 4px' : 0 }}>{fmtTime(m.created_at)}</div>
+            <Fragment key={m.id}>
+              {day && <div className={styles.dayLabel}>{day}</div>}
+              <div className={`${styles.line} ${isMine ? styles.mineLine : ''} ${arrivedRef.current.has(m.id) ? 'enter' : ''}`}>
+                <div className={`chat-bubble ${styles.bubble} ${isMine ? styles.mine : ''} ${m.image_path ? styles.photo : ''}`}>
+                  {m.image_path && <ChatImage path={m.image_path} token={token} />}
+                  {m.content && <p>{m.content}</p>}
+                  <time dateTime={m.created_at}>{clock(m.created_at)}</time>
+                </div>
               </div>
-            </div>
+            </Fragment>
           )
         })}
       </div>
 
-      <div className="chat-composer" style={{ borderTop: `1px solid ${T.border}`, background: T.white }}>
-        {error && <p role="alert" style={{ color: T.red, fontSize: 13, margin: '0 0 8px' }}>{error}</p>}
-        <form onSubmit={handleSend} style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }}>
-          <input ref={fileInputRef} type="file" accept="image/png,image/jpeg" onChange={handleAttach} style={{ display: 'none' }} />
+      <div className={`chat-composer ${styles.composer}`}>
+        {error && <p role="alert" className={`bad ${styles.err}`}>{error}</p>}
+        <form onSubmit={handleSend}>
+          <input ref={fileInputRef} type="file" accept="image/png,image/jpeg" onChange={handleAttach} hidden />
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={attaching || sending}
             aria-label="Attach photo"
             aria-busy={attaching || undefined}
-            style={{
-              width: 44,
-              height: 44,
-              flexShrink: 0,
-              borderRadius: 8,
-              border: 'none',
-              background: T.surfaceLow,
-              color: T.muted,
-              cursor: attaching ? 'default' : 'pointer',
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
+            className={`b ${styles.attach}`}
           >
-            {attaching ? <span className="btn-spin" style={{ margin: 0 }} aria-hidden="true" /> : <Paperclip size={18} aria-hidden />}
+            {attaching ? <span className="btn-spin" style={{ margin: 0 }} aria-hidden="true" /> : 'Photo'}
           </button>
           <textarea
             ref={inputRef}
@@ -382,23 +353,7 @@ export default function ConversationClient({
             onKeyDown={handleKeyDown}
             rows={1}
             aria-label="Message"
-            placeholder="Type a message..."
-            style={{
-              flex: 1,
-              minWidth: 0,
-              minHeight: 44,
-              maxHeight: 140,
-              resize: 'none',
-              padding: '10px 14px',
-              borderRadius: 8,
-              border: 'none',
-              background: T.surfaceLow,
-              outlineColor: T.primary,
-              fontSize: 16,
-              lineHeight: '24px',
-              fontFamily: font.body,
-              color: T.onSurface,
-            }}
+            placeholder="Type a message"
           />
           {/* Pressing Send must not blur the textarea and drop the keyboard. */}
           <div onMouseDown={e => e.preventDefault()}>

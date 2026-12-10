@@ -1,9 +1,9 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Btn, FieldLabel, T, inputStyle } from '../../../../lib/design-system'
-import { DayDraft, MENU_SLOTS, ReadDay, addReadDays, nextDayName } from '../../../../lib/dayMenus'
+import { DayDraft, MENU_SLOTS, addReadDays, nextDayName } from '../../../../lib/dayMenus'
 import { readMenuFile, warmReader } from '../../../../lib/readMenuFile'
+import styles from './plans.module.css'
 
 export default function DayMenusEditor({
   days,
@@ -50,56 +50,72 @@ export default function DayMenusEditor({
   }
   const update = (i: number, next: DayDraft) => onChange(days.map((d, j) => (j === i ? next : d)))
 
+  const upload = (main: boolean) => (
+    <label className={`b tap ${main ? 'main ' : ''}${styles.pick}`}>
+      <input type="file" multiple accept="application/pdf,image/jpeg,image/png" onChange={readFiles} disabled={!!status} />
+      {status || 'Upload images or PDF'}
+    </label>
+  )
+
   return (
-    <div style={{ marginBottom: 12 }}>
-      <FieldLabel>Day menus — upload the plan and check what was read before saving</FieldLabel>
-      <label style={{ display: 'block', border: `1px dashed ${T.primary}`, borderRadius: 8, padding: 14, marginBottom: 8, textAlign: 'center', fontSize: 13, fontWeight: 600, color: T.primary, cursor: status ? 'wait' : 'pointer' }}>
-        <input type="file" multiple accept="application/pdf,image/jpeg,image/png" onChange={readFiles} disabled={!!status} style={{ display: 'none' }} />
-        {status || 'Upload menu images or PDF'}
-      </label>
+    <div className={styles.days}>
+      <div className={styles.daysHead}>
+        <span>Day menus. Check what was read before saving.</span>
+        {days.length > 0 && upload(false)}
+        <button type="button" className="b" onClick={() => onChange([...days, { name: nextDayName(days), slots: {} }])}>
+          Add day
+        </button>
+      </div>
       {errors.map(m => (
-        <p key={m} style={{ color: T.red, fontSize: 12, margin: '0 0 8px' }}>{m}</p>
+        <div key={m} role="alert" className={`${styles.err} ${styles.dayErr}`}>{m}</div>
       ))}
-      {days.map((day, i) => (
-        <details key={i} open={!!day.unclear?.length || days.length === 1} style={{ border: `1px solid ${T.border}`, borderRadius: 8, padding: 10, marginBottom: 8 }}>
-          <summary style={{ cursor: 'pointer', fontSize: 13, fontWeight: 600, color: T.onSurface }}>
-            {day.name || 'Unnamed day'}
-            <span style={{ fontWeight: 400, color: T.muted }}>
-              {' '}· {MENU_SLOTS.map(s => day.slots[s.key]?.replace(/\n/g, ', ')).filter(Boolean).join(' | ').slice(0, 70)}
-            </span>
-          </summary>
-          {!!day.unclear?.length && <p style={{ color: T.amber, fontSize: 12, margin: '8px 0 0' }}>Check: {day.unclear.join('; ')}</p>}
-          {(day.source || day.file) && <p style={{ color: T.muted, fontSize: 12, margin: '8px 0 0' }}>Original: {day.source?.name ?? day.file?.filename}</p>}
-          <input
-            aria-label="Day menu name"
-            value={day.name}
-            onChange={e => update(i, { ...day, name: e.target.value })}
-            style={{ ...inputStyle, margin: '10px 0' }}
-          />
-          {MENU_SLOTS.map(s => (
-            <label key={s.key} style={{ display: 'block', marginBottom: 8, fontSize: 12, fontWeight: 600, color: T.onSurfaceVar }}>
-              {s.label}
-              <textarea
-                rows={3}
-                value={day.slots[s.key] ?? ''}
-                onChange={e => update(i, { ...day, slots: { ...day.slots, [s.key]: e.target.value } })}
-                style={{ ...inputStyle, resize: 'vertical', marginTop: 4 }}
-              />
-            </label>
-          ))}
-          <div style={{ display: 'flex', gap: 6 }}>
-            <Btn small variant="secondary" onClick={() => onChange([...days, { name: nextDayName(days), slots: { ...day.slots } }])}>
-              Duplicate
-            </Btn>
-            <Btn small variant="danger" onClick={() => onChange(days.filter((_, j) => j !== i))}>
-              Remove
-            </Btn>
+      {days.length === 0 ? (
+        <div className={styles.drop}>
+          <strong>Start from your menu images or PDF</strong>
+          They are read into the grid, one row per day. Or use Add day to type them.
+          {upload(true)}
+        </div>
+      ) : (
+        <div className={`${styles.day} ${styles.dayCols}`} aria-hidden="true">
+          <span>Day</span>
+          {MENU_SLOTS.map(s => <span key={s.key}>{s.label}</span>)}
+          <span />
+        </div>
+      )}
+      {days.map((day, i) => {
+        const original = day.source?.name ?? day.file?.filename
+        return (
+          <div key={i} className={styles.day}>
+            <input aria-label="Day menu name" className={styles.field} value={day.name} onChange={e => update(i, { ...day, name: e.target.value })} />
+            {MENU_SLOTS.map(s => (
+              <label key={s.key} className={styles.slot}>
+                <span>{s.label}</span>
+                <textarea
+                  aria-label={`${day.name}, ${s.label}`}
+                  rows={3}
+                  className={styles.field}
+                  value={day.slots[s.key] ?? ''}
+                  onChange={e => update(i, { ...day, slots: { ...day.slots, [s.key]: e.target.value } })}
+                />
+              </label>
+            ))}
+            <div className={styles.dayActs}>
+              <button type="button" className="b" onClick={() => onChange([...days, { name: nextDayName(days), slots: { ...day.slots } }])}>
+                Duplicate
+              </button>
+              <button type="button" className="b" onClick={() => onChange(days.filter((_, j) => j !== i))}>
+                Remove
+              </button>
+            </div>
+            {(!!day.unclear?.length || original) && (
+              <span className={styles.flag}>
+                {!!day.unclear?.length && <span className={styles.warn}>Check: {day.unclear.join('; ')} </span>}
+                {original && <>Original: {original}</>}
+              </span>
+            )}
           </div>
-        </details>
-      ))}
-      <Btn small variant="secondary" onClick={() => onChange([...days, { name: nextDayName(days), slots: {} }])}>
-        + Add day
-      </Btn>
+        )
+      })}
     </div>
   )
 }

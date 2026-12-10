@@ -2,8 +2,8 @@
 
 import { useState } from 'react'
 import { createSupabaseBrowserClient } from '@coaching/supabase/browser'
-import { T, font, Card, Btn, FieldLabel, inputStyle } from '../../../../lib/design-system'
 import { enablePush } from '../../../../lib/push'
+import s from '../../reports/screens.module.css'
 
 const TIMEZONES =
   typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : ['UTC', 'America/New_York', 'Europe/London']
@@ -21,50 +21,6 @@ type Props = {
   escalation72h: boolean
 }
 
-function Toggle({ on, onChange, label, sub }: { on: boolean; onChange: (v: boolean) => void; label: string; sub?: string }) {
-  return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: `1px solid ${T.border}` }}>
-      <div>
-        <div style={{ fontSize: 14, fontWeight: 500, color: T.onSurface }}>{label}</div>
-        {sub && <div style={{ fontSize: 11, color: T.muted, marginTop: 2 }}>{sub}</div>}
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={on}
-        aria-label={label}
-        onClick={() => onChange(!on)}
-        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minWidth: 44, minHeight: 44, padding: 0, border: 'none', background: 'none', cursor: 'pointer', flexShrink: 0 }}
-      >
-        <span
-          style={{
-            display: 'block',
-            width: 44,
-            height: 24,
-            borderRadius: 8,
-            background: on ? T.primary : T.surfaceHigh,
-            position: 'relative',
-            transition: 'background 0.2s',
-          }}
-        >
-          <span
-            style={{
-              position: 'absolute',
-              top: 3,
-              left: on ? 23 : 3,
-              width: 18,
-              height: 18,
-              borderRadius: 8,
-              background: '#fff',
-              transition: 'left 0.2s',
-            }}
-          />
-        </span>
-      </button>
-    </div>
-  )
-}
-
 export default function SettingsClient(initial: Props) {
   const [workspaceName, setWorkspaceName] = useState(initial.workspaceName)
   const [timezone, setTimezone] = useState(initial.timezone)
@@ -77,6 +33,7 @@ export default function SettingsClient(initial: Props) {
 
   const [saving, setSaving] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [dirty, setDirty] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const [pushBusy, setPushBusy] = useState(false)
@@ -137,112 +94,89 @@ export default function SettingsClient(initial: Props) {
       return
     }
     setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
+    setDirty(false)
   }
 
+  const zones = TIMEZONES.includes(timezone) ? TIMEZONES : [timezone, ...TIMEZONES]
+  const days = [
+    ['Yellow after', 'No check-in for this long.', absenceWarningDays, setAbsenceWarningDays],
+    ['Red after', 'No check-in for this long.', absenceCriticalDays, setAbsenceCriticalDays],
+    ['Weight stuck after', 'Weight unchanged over this window.', weightStagnationDays, setWeightStagnationDays],
+  ] as const
+  const escalations = [
+    ['24 hours', 'First missed check-in.', escalation24h, setEscalation24h],
+    ['48 hours', 'Second missed check-in.', escalation48h, setEscalation48h],
+    ['72 hours', 'Third missed check-in. Urgent.', escalation72h, setEscalation72h],
+  ] as const
+
   return (
-    <div className="page-pad" style={{ maxWidth: 560 }}>
-      <form onSubmit={handleSave}>
-        <Card style={{ marginBottom: 16 }}>
-          <h2 style={{ margin: '0 0 16px', fontFamily: font.heading, fontWeight: 800, fontSize: 16, color: T.onSurface }}>Account</h2>
-          <div style={{ marginBottom: 14 }}>
-            <FieldLabel>Full name</FieldLabel>
-            <input type="text" value={initial.coachName} readOnly style={{ ...inputStyle, color: T.muted, cursor: 'not-allowed' }} />
-          </div>
-          <div>
-            <FieldLabel>Email</FieldLabel>
-            <input type="email" value={initial.coachEmail} readOnly style={{ ...inputStyle, color: T.muted, cursor: 'not-allowed' }} />
-            <p style={{ fontSize: 11, color: T.muted, marginTop: 6 }}>Your name and sign-in email. Contact support to change these.</p>
-          </div>
-        </Card>
-
-        <Card style={{ marginBottom: 16 }}>
-          <h2 style={{ margin: '0 0 8px', fontFamily: font.heading, fontWeight: 800, fontSize: 16, color: T.onSurface }}>Notifications</h2>
-          <p style={{ fontSize: 12, color: T.muted, margin: '0 0 12px' }}>
-            Get a browser notification on this device when a client messages you. On iPhone, add this site to your Home Screen first.
-          </p>
-          <Btn type="button" onClick={handleEnablePush} disabled={pushBusy} pending={pushBusy}>
+    <div className={`screen ${s.page}`}>
+      <form
+        onSubmit={handleSave}
+        onChange={() => {
+          setDirty(true)
+          setSaved(false)
+        }}
+      >
+        <h2 className={s.section}>Workspace</h2>
+        <div className={s.set}>
+          <b>Workspace name</b>
+          <input className={s.field} required minLength={2} maxLength={50} aria-label="Workspace name" value={workspaceName} onChange={e => setWorkspaceName(e.target.value)} />
+        </div>
+        <div className={s.set}>
+          <b>Timezone</b>
+          <select className={s.field} aria-label="Timezone" value={timezone} onChange={e => setTimezone(e.target.value)}>
+            {zones.map(tz => (
+              <option key={tz} value={tz}>
+                {tz}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className={s.set}>
+          <b>Your account</b>
+          <span>
+            {initial.coachName}, {initial.coachEmail}
+          </span>
+          <small>Contact support to change these.</small>
+        </div>
+        <div className={s.set}>
+          <b>Notifications on this device</b>
+          <button type="button" className="b" disabled={pushBusy} onClick={handleEnablePush}>
             {pushBusy ? 'Enabling…' : 'Enable notifications'}
-          </Btn>
-          {pushMsg && <p style={{ fontSize: 12, color: T.onSurfaceVar, marginTop: 10 }}>{pushMsg}</p>}
-        </Card>
+          </button>
+          <small role="status">{pushMsg ?? 'When a client messages you. On iPhone, add this site to your Home Screen first.'}</small>
+        </div>
 
-        <Card style={{ marginBottom: 16 }}>
-          <h2 style={{ margin: '0 0 16px', fontFamily: font.heading, fontWeight: 800, fontSize: 16, color: T.onSurface }}>Workspace</h2>
-          <div style={{ marginBottom: 14 }}>
-            <FieldLabel>Workspace name</FieldLabel>
-            <input type="text" required minLength={2} maxLength={50} value={workspaceName} onChange={e => setWorkspaceName(e.target.value)} style={inputStyle} />
+        <h2 className={s.section}>Client health</h2>
+        {days.map(([label, sub, value, set]) => (
+          <div key={label} className={s.set}>
+            <b>{label}</b>
+            <span>
+              <input className={s.field} style={{ width: 80 }} type="number" min={1} required aria-label={`${label}, days`} value={value} onChange={e => set(Number(e.target.value))} /> days
+            </span>
+            <small>{sub}</small>
           </div>
-          <div>
-            <FieldLabel>Timezone</FieldLabel>
-            <select value={timezone} onChange={e => setTimezone(e.target.value)} style={inputStyle}>
-              {TIMEZONES.map(tz => (
-                <option key={tz} value={tz}>
-                  {tz}
-                </option>
-              ))}
-            </select>
+        ))}
+
+        <h2 className={s.section}>Escalation</h2>
+        {escalations.map(([label, sub, on, set]) => (
+          <div key={label} className={s.set}>
+            <b>{label}</b>
+            <label>
+              <input type="checkbox" className={s.check} aria-label={`${label} escalation`} checked={on} onChange={e => set(e.target.checked)} />
+            </label>
+            <small>{sub}</small>
           </div>
-        </Card>
+        ))}
 
-        <Card style={{ marginBottom: 16 }}>
-          <h2 style={{ margin: '0 0 16px', fontFamily: font.heading, fontWeight: 800, fontSize: 16, color: T.onSurface }}>
-            Flash Card &amp; Absence Thresholds
-          </h2>
-          <div className="grid-stats" style={{ marginBottom: 4 }}>
-            <div>
-              <FieldLabel>Warning (days)</FieldLabel>
-              <input
-                type="number"
-                min={1}
-                required
-                value={absenceWarningDays}
-                onChange={e => setAbsenceWarningDays(Number(e.target.value))}
-                style={inputStyle}
-              />
-            </div>
-            <div>
-              <FieldLabel>Critical (days)</FieldLabel>
-              <input
-                type="number"
-                min={1}
-                required
-                value={absenceCriticalDays}
-                onChange={e => setAbsenceCriticalDays(Number(e.target.value))}
-                style={inputStyle}
-              />
-            </div>
-            <div>
-              <FieldLabel>Stagnation (days)</FieldLabel>
-              <input
-                type="number"
-                min={1}
-                required
-                value={weightStagnationDays}
-                onChange={e => setWeightStagnationDays(Number(e.target.value))}
-                style={inputStyle}
-              />
-            </div>
-          </div>
-          <p style={{ fontSize: 11, color: T.muted, marginTop: 6 }}>
-            Controls flash card status: yellow after Warning days with no check-in, red after Critical days. Weight stagnation
-            flags unchanged weight over the stagnation window.
-          </p>
-        </Card>
-
-        <Card style={{ marginBottom: 16 }}>
-          <h2 style={{ margin: '0 0 4px', fontFamily: font.heading, fontWeight: 800, fontSize: 16, color: T.onSurface }}>Escalation</h2>
-          <Toggle on={escalation24h} onChange={setEscalation24h} label="24h escalation" sub="Notify on first missed check-in" />
-          <Toggle on={escalation48h} onChange={setEscalation48h} label="48h escalation" sub="Notify on second missed check-in" />
-          <Toggle on={escalation72h} onChange={setEscalation72h} label="72h escalation" sub="Urgent — third missed check-in" />
-        </Card>
-
-        {error && <p style={{ color: T.red, fontSize: 13, marginBottom: 12 }}>{error}</p>}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <Btn type="submit" disabled={saving} pending={saving}>
-            {saving ? 'Saving…' : 'Save Settings'}
-          </Btn>
-          {saved && <span style={{ fontSize: 13, color: T.success, fontWeight: 600 }}>Saved</span>}
+        <div className={s.save}>
+          <button type="submit" className="b main" disabled={saving}>
+            {saving ? 'Saving…' : 'Save settings'}
+          </button>
+          <span role="status" className={error ? 'bad' : undefined}>
+            {error ?? (saved ? 'Saved' : dirty ? 'Unsaved changes' : '')}
+          </span>
         </div>
       </form>
     </div>

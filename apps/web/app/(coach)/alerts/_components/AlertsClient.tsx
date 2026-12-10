@@ -1,10 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { CheckCheck, ListX, X } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@coaching/supabase/browser'
-import { T, font, Card, StatusWord, Btn } from '../../../../lib/design-system'
 import { CHECKED_VISIBLE_DAYS } from '../../../../lib/alert-visibility'
+import s from '../../reports/screens.module.css'
 
 type Level = '24h' | '48h' | '72h'
 type Action = 'pending' | 'message_sent' | 'escalated_to_coach' | 'resolved'
@@ -22,21 +21,30 @@ export type AlertRow = {
 }
 
 function fmtDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+  const d = new Date(iso)
+  const year = d.getUTCFullYear() === new Date().getUTCFullYear() ? undefined : 'numeric'
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year, timeZone: 'UTC' })
 }
 
 const LEVEL_FILTERS: (Level | 'all')[] = ['all', '24h', '48h', '72h']
-const STATUS_FILTERS: (Action | 'all')[] = ['all', 'pending', 'message_sent', 'escalated_to_coach', 'resolved']
+const TABS: [Action | 'all', string][] = [
+  ['pending', 'Open'],
+  ['message_sent', 'Message sent'],
+  ['escalated_to_coach', 'Escalated'],
+  ['resolved', 'Resolved'],
+  ['all', 'All'],
+]
 
 export default function AlertsClient({ events: initialEvents }: { events: AlertRow[] }) {
   const [events, setEvents] = useState(initialEvents)
   const [levelFilter, setLevelFilter] = useState<Level | 'all'>('all')
-  const [statusFilter, setStatusFilter] = useState<Action | 'all'>('all')
+  const [statusFilter, setStatusFilter] = useState<Action | 'all'>('pending')
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [rowError, setRowError] = useState<Record<string, string>>({})
 
   const [bulkLoading, setBulkLoading] = useState<'check' | 'clear' | null>(null)
   const [bulkError, setBulkError] = useState('')
+  const [asking, setAsking] = useState<'check' | 'clear' | null>(null)
 
   const filtered = events.filter(e => {
     if (levelFilter !== 'all' && e.level !== levelFilter) return false
@@ -60,7 +68,7 @@ export default function AlertsClient({ events: initialEvents }: { events: AlertR
     setEvents(prev =>
       prev.map(e =>
         e.id === event.id
-          ? { ...e, action_taken: action, resolved_at: action === 'resolved' ? new Date().toISOString() : e.resolved_at }
+          ? { ...e, action_taken: action, handled_by_name: 'You', resolved_at: action === 'resolved' ? new Date().toISOString() : e.resolved_at }
           : e
       )
     )
@@ -87,15 +95,13 @@ export default function AlertsClient({ events: initialEvents }: { events: AlertR
     setEvents(prev => prev.filter(e => e.id !== event.id))
   }
 
-  async function bulk(kind: 'check' | 'clear') {
-    const count = kind === 'check' ? openCount : checkedCount
-    const noun = count === 1 ? 'alert' : 'alerts'
-    const message =
-      kind === 'check'
-        ? `Mark ${count} open ${noun} as checked? They are recorded as resolved and leave this list after ${CHECKED_VISIBLE_DAYS} days.`
-        : `Clear ${count} checked ${noun} from this list? History is kept in client profiles and reports.`
-    if (!window.confirm(message)) return
+  const question =
+    asking === 'check'
+      ? `Mark ${openCount} open ${openCount === 1 ? 'alert' : 'alerts'} as checked? They are recorded as resolved and leave this list after ${CHECKED_VISIBLE_DAYS} days.`
+      : `Clear ${checkedCount} checked ${checkedCount === 1 ? 'alert' : 'alerts'} from this list? History is kept in client profiles and reports.`
 
+  async function bulk(kind: 'check' | 'clear') {
+    setAsking(null)
     setBulkLoading(kind)
     setBulkError('')
     const supabase = createSupabaseBrowserClient()
@@ -130,118 +136,100 @@ export default function AlertsClient({ events: initialEvents }: { events: AlertR
     setEvents(prev =>
       kind === 'clear'
         ? prev.filter(e => !ids.has(e.id))
-        : prev.map(e => (ids.has(e.id) ? { ...e, action_taken: 'resolved', resolved_at: now } : e))
+        : prev.map(e => (ids.has(e.id) ? { ...e, action_taken: 'resolved', handled_by_name: 'You', resolved_at: now } : e))
     )
   }
 
-  const selectStyle: React.CSSProperties = {
-    padding: '8px 14px',
-    borderRadius: 8,
-    border: 'none',
-    cursor: 'pointer',
-    fontFamily: font.body,
-    fontSize: 12,
-    fontWeight: 600,
-    background: T.white,
-    color: T.onSurfaceVar,
+  function pick(status: Action | 'all', level: Level | 'all') {
+    setStatusFilter(status)
+    setLevelFilter(level)
+    setAsking(null) // the question counted the old filter
   }
 
   return (
-    <div className="page-pad">
-      <div style={{ display: 'flex', gap: 10, marginBottom: 20, flexWrap: 'wrap' }}>
-        <select value={levelFilter} onChange={e => setLevelFilter(e.target.value as Level | 'all')} style={selectStyle}>
+    <div className={`screen ${s.page}`}>
+      <div className="bar">
+        <div className="qtabs">
+          {TABS.map(([key, label]) => (
+            <button key={key} type="button" aria-pressed={statusFilter === key} onClick={() => pick(key, levelFilter)}>
+              {label}
+              <sup>{key === 'all' ? events.length : events.filter(e => e.action_taken === key).length}</sup>
+            </button>
+          ))}
+        </div>
+        <select className={s.field} aria-label="Absence length" value={levelFilter} onChange={e => pick(statusFilter, e.target.value as Level | 'all')}>
           {LEVEL_FILTERS.map(l => (
             <option key={l} value={l}>
-              {l === 'all' ? 'All levels' : l}
-            </option>
-          ))}
-        </select>
-        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value as Action | 'all')} style={selectStyle}>
-          {STATUS_FILTERS.map(s => (
-            <option key={s} value={s}>
-              {s === 'all' ? 'All statuses' : s.replace('_', ' ')}
+              {l === 'all' ? 'All lengths' : l}
             </option>
           ))}
         </select>
         {openCount > 0 && (
-          <Btn small variant="success" onClick={() => bulk('check')} pending={bulkLoading === 'check'} disabled={bulkLoading !== null}>
-            <CheckCheck size={14} aria-hidden /> Mark all as checked ({openCount})
-          </Btn>
+          <button type="button" className="b" disabled={bulkLoading !== null} onClick={() => setAsking('check')}>
+            {bulkLoading === 'check' ? 'Marking…' : `Mark all checked (${openCount})`}
+          </button>
         )}
         {checkedCount > 0 && (
-          <Btn small variant="secondary" onClick={() => bulk('clear')} pending={bulkLoading === 'clear'} disabled={bulkLoading !== null}>
-            <ListX size={14} aria-hidden /> Clear all checked ({checkedCount})
-          </Btn>
+          <button type="button" className="b" disabled={bulkLoading !== null} onClick={() => setAsking('clear')}>
+            {bulkLoading === 'clear' ? 'Clearing…' : `Clear checked (${checkedCount})`}
+          </button>
         )}
       </div>
 
-      <p style={{ fontSize: 12, color: T.muted, margin: '-8px 0 14px' }}>
-        Checked alerts disappear after {CHECKED_VISIBLE_DAYS} days. Open alerts stay until you check them.
-      </p>
-      {bulkError && <p role="alert" style={{ color: T.red, fontSize: 12, margin: '0 0 12px' }}>{bulkError}</p>}
-
-      {filtered.length === 0 ? (
-        <Card style={{ textAlign: 'center', color: T.muted, fontSize: 13, padding: '40px 24px' }}>No absence events.</Card>
-      ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          {filtered.map(e => {
-            const urgent = e.level === '72h' && e.action_taken === 'pending'
-            return (
-              <Card
-                key={e.id}
-                style={{
-                  padding: '14px 18px',
-                  borderLeft: urgent ? `4px solid ${T.redMid}` : `4px solid transparent`,
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                    <span style={{ fontFamily: font.heading, fontWeight: 800, fontSize: 15, color: T.onSurface }}>{e.client_name}</span>
-                    <StatusWord status={e.level === '72h' ? 'red' : e.level === '48h' ? 'yellow' : 'pending'} labelOverride={e.level} />
-                    <StatusWord status={e.action_taken} labelOverride={e.action_taken.replace('_', ' ')} />
-                    {urgent && <span style={{ fontSize: 11, fontWeight: 700, color: T.red }}>URGENT</span>}
-                  </div>
-                  <span style={{ fontSize: 12, color: T.muted }}>Triggered {fmtDate(e.trigger_date)}</span>
-                </div>
-
-                <div style={{ fontSize: 12, color: T.muted, marginTop: 6 }}>
-                  {e.handled_by_name ? `Handled by ${e.handled_by_name}` : e.action_taken === 'pending' ? 'Not yet handled' : 'Handled'}
-                  {e.resolved_at && ` · Resolved ${fmtDate(e.resolved_at)}`}
-                </div>
-
-                {rowError[e.id] && <p style={{ color: T.red, fontSize: 12, marginTop: 6 }}>{rowError[e.id]}</p>}
-
-                <div style={{ display: 'flex', gap: 6, marginTop: 12, flexWrap: 'wrap' }}>
-                  {e.action_taken !== 'resolved' && (
-                    <>
-                      <Btn small variant="secondary" onClick={() => handleAction(e, 'message_sent')} disabled={actionLoading === e.id}>
-                        Mark Message Sent
-                      </Btn>
-                      <Btn small variant="secondary" onClick={() => handleAction(e, 'escalated_to_coach')} disabled={actionLoading === e.id}>
-                        Escalate to Coach
-                      </Btn>
-                      <Btn small variant="success" onClick={() => handleAction(e, 'resolved')} disabled={actionLoading === e.id}>
-                        Mark Resolved
-                      </Btn>
-                    </>
-                  )}
-                  <a href={`/clients/${e.client_id}`} style={{ textDecoration: 'none' }}>
-                    <Btn small variant="ghost">Open Profile</Btn>
-                  </a>
-                  <a href={`/messages/${e.client_id}`} style={{ textDecoration: 'none' }}>
-                    <Btn small variant="ghost">Message Client</Btn>
-                  </a>
-                  {e.action_taken !== 'pending' && (
-                    <Btn small variant="ghost" onClick={() => clearAlert(e)} disabled={actionLoading === e.id || bulkLoading !== null}>
-                      <X size={14} aria-hidden /> Clear
-                    </Btn>
-                  )}
-                </div>
-              </Card>
-            )
-          })}
+      {asking && (
+        <div className={s.strip} role="alertdialog" aria-label={question}>
+          <span className={s.grow}>{question}</span>
+          <button type="button" className="b" onClick={() => bulk(asking)}>
+            Confirm
+          </button>
+          <button type="button" className="b" autoFocus onClick={() => setAsking(null)}>
+            Cancel
+          </button>
         </div>
       )}
+      {bulkError && <p role="alert" className={`${s.note} bad`}>{bulkError}</p>}
+
+      <div className={`r cols ${s.alert}`}>
+        <span>Client</span>
+        <span>Silent</span>
+        <span>Since</span>
+        <span>Handled by</span>
+        <span />
+      </div>
+      {filtered.map(e => {
+        const busy = actionLoading === e.id
+        const open = e.action_taken !== 'resolved'
+        const handler = e.handled_by_name ?? (e.action_taken === 'pending' ? 'Not handled yet' : 'Handled')
+        const detail = e.resolved_at ? `${handler}, resolved ${fmtDate(e.resolved_at)}` : handler
+        return (
+          <div key={e.id} className={`r ${s.alert}`}>
+            <span className={`cut ${s.name}`}>
+              <a href={`/clients/${e.client_id}`} title="Open client file">{e.client_name}</a>
+            </span>
+            <span className={`${s.v}${e.level === '72h' && e.action_taken === 'pending' ? ' bad' : ''}`}>{parseInt(e.level, 10)} hours</span>
+            <span>{fmtDate(e.trigger_date)}</span>
+            <span className="cut mute" title={detail}>{detail}</span>
+            <span className={s.acts}>
+              <a className="b" href={`/messages/${e.client_id}`}>Message</a>
+              {open && e.action_taken !== 'message_sent' && (
+                <button type="button" className="b" disabled={busy} onClick={() => handleAction(e, 'message_sent')}>Mark sent</button>
+              )}
+              {open && e.action_taken !== 'escalated_to_coach' && (
+                <button type="button" className="b" disabled={busy} onClick={() => handleAction(e, 'escalated_to_coach')}>Escalate</button>
+              )}
+              {open && (
+                <button type="button" className="b" disabled={busy} onClick={() => handleAction(e, 'resolved')}>Resolve</button>
+              )}
+              {e.action_taken !== 'pending' && (
+                <button type="button" className="b" disabled={busy || bulkLoading !== null} onClick={() => clearAlert(e)}>Clear</button>
+              )}
+            </span>
+            {rowError[e.id] && <span role="alert" className="bad" style={{ gridColumn: '1 / -1' }}>{rowError[e.id]}</span>}
+          </div>
+        )
+      })}
+      {filtered.length === 0 && <p className="empty">No alerts here.</p>}
+      <p className={s.note}>Checked alerts disappear after {CHECKED_VISIBLE_DAYS} days. Open alerts stay until you check them.</p>
     </div>
   )
 }

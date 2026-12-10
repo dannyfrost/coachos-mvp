@@ -28,7 +28,7 @@ export default async function SettingsPage() {
 
   if (error || !coach) {
     console.error('coaches fetch error', error)
-    return <p style={{ padding: 24, color: '#991b1b' }}>Failed to load settings.</p>
+    return <p className="empty bad">Failed to load settings.</p>
   }
 
   const settings = (coach.settings ?? {}) as Record<string, unknown>

@@ -1,8 +1,8 @@
 import { redirect } from 'next/navigation';
 import { cookies } from 'next/headers';
 import { createSupabaseServerClient } from '@coaching/supabase/ssr-server';
-import ClientsClient, { ClientRow } from './_components/ClientsClient';
-import { T } from '../../../lib/design-system';
+import ClientsClient from './_components/ClientsClient';
+import { buildRoster, type ClientRow } from './_components/roster';
 
 export default async function ClientsPage() {
   const cookieStore = cookies();
@@ -23,7 +23,7 @@ export default async function ClientsPage() {
 
   if (clientsError) {
     console.error('clients fetch error', clientsError);
-    return <p style={{ padding: 24, color: T.red }}>Failed to load clients.</p>;
+    return <p className="empty bad">Failed to load clients.</p>;
   }
 
   const clients = rawClients ?? [];
@@ -45,61 +45,18 @@ export default async function ClientsPage() {
   const allFlash = flashResult.data ?? [];
   const allStaff = staffResult.data ?? [];
 
-  const sortedSubs = [...allSubs].sort((a, b) =>
-    (b.start_date ?? '').localeCompare(a.start_date ?? '')
-  );
-  const subByClient = new Map<string, typeof sortedSubs[0]>();
-  for (const sub of sortedSubs) {
-    if (!subByClient.has(sub.client_id)) {
-      subByClient.set(sub.client_id, sub);
-    }
-  }
-
-  const flashByClient = new Map<string, typeof allFlash[0]>();
-  for (const fc of allFlash) {
-    const existing = flashByClient.get(fc.client_id);
-    if (!existing || (fc.computed_at ?? '') > (existing.computed_at ?? '')) {
-      flashByClient.set(fc.client_id, fc);
-    }
-  }
-
-  const staffByClient = new Map<string, string>();
-  for (const sa of allStaff) {
-    const staffName = (sa.platform_users as { full_name: string } | null)?.full_name;
-    if (staffName && !staffByClient.has(sa.client_id)) {
-      staffByClient.set(sa.client_id, staffName);
-    }
-  }
-
-  const today = new Date();
-  const threshold = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-
-  const merged: ClientRow[] = clients.map((c) => {
-    const sub = subByClient.get(c.id);
-    const fc = flashByClient.get(c.id);
-
-    const expiringSoon =
-      !!sub &&
-      sub.status !== 'expired' &&
-      sub.status !== 'overdue' &&
-      !!sub.end_date &&
-      sub.end_date <= threshold;
-
-    return {
+  const merged = buildRoster(
+    clients.map((c) => ({
       id: c.id,
       onboarding_completed: c.onboarding_completed,
       created_at: c.created_at,
       platform_users: c.platform_users as ClientRow['platform_users'],
-      flash: fc
-        ? { status: fc.status as NonNullable<ClientRow['flash']>['status'], last_log_at: fc.last_log_at, computed_at: fc.computed_at }
-        : undefined,
-      subscription: sub
-        ? { status: sub.status as NonNullable<ClientRow['subscription']>['status'], end_date: sub.end_date, start_date: sub.start_date }
-        : undefined,
-      expiringSoon,
-      assistantName: staffByClient.get(c.id) ?? null,
-    };
-  });
+    })),
+    allSubs,
+    allFlash,
+    allStaff,
+    new Date(),
+  );
 
   return <ClientsClient clients={merged} />;
 }

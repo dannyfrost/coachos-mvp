@@ -1,0 +1,282 @@
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 14px 24px 6px;
+}
+.head h1 {
+  margin: 0;
+  min-width: 0;
+  font-size: 28px;
+  font-weight: 800;
+  font-stretch: 112%;
+  overflow-wrap: anywhere;
+}
+.tag {
+  font-size: 12px;
+  font-weight: 700;
+}
+.tag small {
+  font-weight: 500;
+}
+.good {
+  color: var(--line);
+}
+.warn {
+  color: var(--warn);
+}
+.badText {
+  color: var(--bad);
+}
+.trends {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+}
+.trend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--mute);
+  font-size: 12px;
+}
+.trend b {
+  color: var(--ink);
+  font-size: 28px;
+  font-stretch: 72%;
+}
+.trend svg {
+  width: 110px;
+  height: 30px;
+  overflow: visible;
+}
+.trend polyline {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-left: auto;
+}
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 22px;
+  padding: 0 24px 12px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--mute);
+  font-size: 13px;
+}
+.meta span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.meta b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.meta b.badText {
+  color: var(--bad);
+}
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0;
+  padding: 10px 24px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--hi);
+  font-size: 13px;
+}
+.danger:global(.b) {
+  border-color: var(--bad);
+  background: var(--bad);
+  color: var(--bg);
+}
+.grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  align-items: start;
+}
+.table {
+  overflow-x: auto;
+}
+.row {
+  --cols: 52px 80px 52px repeat(4, minmax(110px, 1fr)) minmax(100px, 1fr);
+  min-width: 860px;
+}
+.row:global(.r:not(.cols)) {
+  min-height: 60px;
+}
+.day {
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+}
+.weight {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+}
+.meal {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.snacks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.thumb {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: var(--hi);
+  overflow: hidden;
+  cursor: pointer;
+}
+.thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.text,
+.clamp {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.text {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+}
+.open .text {
+  display: block;
+}
+.side {
+  border-left: 1px solid var(--rule);
+  font-size: 13px;
+}
+.side section {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--rule);
+}
+.side h2 {
+  margin: 0 0 8px;
+  color: var(--mute);
+  font-size: 12px;
+}
+.side p {
+  margin: 0;
+}
+.side textarea {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 8px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--hi);
+  color: var(--ink);
+  font-size: 13px;
+  resize: vertical;
+}
+.save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+}
+.li div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.li span {
+  flex: none;
+  max-width: 55%;
+  color: var(--mute);
+  text-align: right;
+}
+.message {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: inherit;
+  text-decoration: none;
+}
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: color-mix(in srgb, var(--bg) 94%, transparent);
+}
+.lightbox img {
+  max-width: 92vw;
+  max-height: 82dvh;
+  object-fit: contain;
+  border-radius: 4px;
+}
+@media (max-width: 1100px) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .side {
+    border-left: 0;
+  }
+}
+@media (max-width: 767px) {
+  .head,
+  .meta,
+  .confirm,
+  .side section {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .head h1 {
+    font-size: 22px;
+  }
+  .acts {
+    width: 100%;
+  }
+  /* Day stays put while the meals scroll sideways. */
+  .day {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    background: var(--bg);
+  }
+  .screen:global(.screen) {
+    padding-bottom: calc(var(--bottombar) + 16px);
+  }
+}

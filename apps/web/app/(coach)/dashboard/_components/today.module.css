@@ -1,0 +1,117 @@
+.screen {
+  --cols: minmax(130px, 1.3fr) 56px 118px 62px 52px minmax(0, 1.6fr) 124px;
+}
+.line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  padding: 7px 24px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--mute);
+  font-size: 12px;
+  font-weight: 600;
+}
+.line a { color: inherit; }
+.find {
+  display: flex;
+  gap: 8px;
+}
+.input {
+  min-width: 0;
+  padding: 4px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 13px;
+}
+.who {
+  display: block;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+.who:hover { text-decoration: underline; }
+.why {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+}
+.warn { color: var(--warn); }
+.trend {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+}
+.spark {
+  width: 56px;
+  height: 18px;
+  flex-shrink: 0;
+  overflow: visible;
+  fill: none;
+  stroke-width: 1.5;
+}
+.spark polyline { stroke: var(--line); }
+.spark line { stroke: var(--bad); stroke-dasharray: 2 3; }
+.act {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.more { padding: 5px 6px; }
+.more[aria-expanded='true'] svg { transform: rotate(180deg); }
+.noted { border-color: var(--line); color: var(--line); }
+
+.detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 10px 24px;
+  padding: 10px 24px 12px;
+  border-bottom: 1px solid var(--rule);
+  background: var(--hi);
+  font-size: 12px;
+}
+.facts {
+  display: grid;
+  gap: 4px;
+}
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 26px;
+}
+.bars i {
+  width: 8px;
+  background: var(--rule);
+}
+.bars i[data-on] { background: var(--line); }
+.note {
+  flex: 1 1 260px;
+  min-height: 48px;
+  resize: vertical;
+}
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+@media (max-width: 899px) {
+  .screen { --cols: minmax(0, 1fr) 40px 76px 122px; }
+  .screen :global(.r) { gap: 6px; }
+  .wide { display: none; }
+  .question { grid-column: 1 / -1; grid-row: 2; }
+  .question:empty { display: none; }
+  .spark { width: 32px; }
+  .trend { gap: 6px; }
+}
+@media (max-width: 767px) {
+  .line, .detail { padding-left: 14px; padding-right: 14px; }
+  /* clear the fixed bottom bar */
+  .screen { padding-bottom: calc(var(--bottombar) + 16px); }
+}

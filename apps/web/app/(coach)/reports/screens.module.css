@@ -1,0 +1,56 @@
+/* Shared by reports, alerts, team and settings. Colours come from globals.css tokens. */
+.sum { font-size: 12px; color: var(--mute); }
+.sum b { color: var(--ink); }
+.name { font-size: 14px; font-weight: 700; }
+.name a { color: inherit; text-decoration: none; }
+.name a:hover { text-decoration: underline; }
+.v { font-weight: 700; white-space: nowrap; }
+.acts { display: flex; gap: 6px; justify-content: flex-end; }
+.strip { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 24px; background: var(--hi); border-bottom: 1px solid var(--rule); font-size: 13px; }
+.grow { margin-right: auto; }
+.note { margin: 0; padding: 10px 24px; font-size: 12px; color: var(--mute); }
+.field { padding: 5px 8px; border: 1px solid var(--rule); border-radius: 4px; background: var(--bg); color: var(--ink); font-size: 12px; min-width: 0; max-width: 100%; }
+.check { width: 16px; height: 16px; margin: 0; accent-color: var(--line); }
+.chip { display: inline-flex; gap: 6px; align-items: center; padding: 3px 4px 3px 8px; border: 1px solid var(--rule); border-radius: 4px; background: var(--bg); }
+.two { line-height: 1.25; overflow-wrap: anywhere; }
+.two small { display: block; font-size: 11px; font-weight: 400; color: var(--mute); }
+
+.report { --cols: 180px 130px minmax(0, 1fr) 90px 100px; }
+.spark { width: 56px; height: 18px; margin-right: 8px; vertical-align: -4px; overflow: visible; fill: none; stroke: var(--line); stroke-width: 1.5; }
+.days { display: inline-flex; gap: 2px; margin-right: 8px; vertical-align: -1px; }
+.days i { width: 7px; height: 12px; background: var(--rule); }
+.days i[data-on] { background: var(--line); }
+.totals summary { padding: 12px 24px; font-size: 12px; font-weight: 700; color: var(--mute); cursor: pointer; }
+.total { --cols: 180px minmax(0, 1fr); }
+
+.alert { --cols: 180px 90px 100px minmax(0, 1fr) 380px; }
+.staff { --cols: 220px 160px 80px minmax(0, 1fr) 190px; }
+.role { --cols: 220px repeat(4, minmax(0, 150px)) minmax(0, 1fr); }
+.role label { display: flex; gap: 8px; align-items: center; justify-content: center; }
+.role label span { display: none; }
+.role:global(.cols) > :not(:first-child) { text-align: center; }
+
+.set { display: grid; grid-template-columns: 240px minmax(0, 360px) minmax(0, 1fr); gap: 14px; align-items: center; min-height: 46px; padding: 4px 24px; border-bottom: 1px solid var(--rule); font-size: 13px; }
+.set small { font-size: 12px; color: var(--mute); }
+.set > button, .set > label { justify-self: start; }
+.section { margin: 0; padding: 18px 24px 6px; font-size: 18px; font-weight: 800; border-bottom: 1px solid var(--rule); }
+.save { display: flex; gap: 14px; align-items: center; padding: 14px 24px; font-size: 12px; color: var(--mute); }
+
+@media (max-width: 900px) {
+  .report { --cols: minmax(0, 1fr) auto 90px; }
+  .report > :nth-child(3), .report > :nth-child(4) { display: none; }
+  .alert, .staff { --cols: minmax(0, 1fr) auto; }
+  .alert > :nth-child(3), .alert > :nth-child(4), .staff > :nth-child(3), .staff > :nth-child(4) { display: none; }
+  .alert:global(.cols), .staff:global(.cols), .role:global(.cols) { display: none; }
+  .alert .acts { grid-column: 1 / -1; justify-content: flex-start; flex-wrap: wrap; }
+  .role { --cols: minmax(0, 1fr); }
+  .role label { justify-content: flex-start; }
+  .role label span { display: inline; }
+  .role > :last-child:empty { display: none; }
+  .set { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 10px 14px; }
+}
+@media (max-width: 767px) {
+  .page { padding-bottom: calc(var(--bottombar) + 16px); }
+  .total { --cols: 130px minmax(0, 1fr); }
+  .strip, .note, .section, .save, .totals summary { padding-left: 14px; padding-right: 14px; }
+}
