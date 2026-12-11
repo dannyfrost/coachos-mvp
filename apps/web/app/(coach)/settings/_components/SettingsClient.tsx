@@ -9,6 +9,7 @@ const TIMEZONES =
   typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : ['UTC', 'America/New_York', 'Europe/London']
 
 type Props = {
+  roster: { name: string; days: number | null }[]
   coachName: string
   coachEmail: string
   workspaceName: string
@@ -100,7 +101,24 @@ export default function SettingsClient(initial: Props) {
   const zones = TIMEZONES.includes(timezone) ? TIMEZONES : [timezone, ...TIMEZONES]
   const yellow = Math.max(1, absenceWarningDays || 1)
   const red = Math.max(yellow + 1, absenceCriticalDays || 1)
-  const span = Math.round(red * 1.5)
+  const maxSeen = initial.roster.reduce((m, p) => Math.max(m, p.days ?? 0), 0)
+  const span = Math.max(Math.round(red * 1.5), Math.min(maxSeen, 30) + 1)
+  const bandOf = (d: number, y: number, r: number) => (d > r ? 'red' : d > y ? 'yellow' : 'green') as 'green' | 'yellow' | 'red'
+  const NEVER = 9999
+  const base = initial.roster
+    .map(p => ({ name: p.name, never: p.days === null, days: p.days ?? NEVER }))
+    .sort((x, y2) => y2.days - x.days)
+  const seen: Record<number, number> = {}
+  const people = base.map(p => {
+    const shown = Math.min(p.days, span)
+    const stack = (seen[shown] = (seen[shown] ?? -1) + 1)
+    return { ...p, band: bandOf(p.days, yellow, red), stack }
+  })
+  const count = { green: 0, yellow: 0, red: 0 }
+  people.forEach(p => count[p.band]++)
+  const moved = base
+    .map(p => ({ name: p.name, from: bandOf(p.days, initial.absenceWarningDays, initial.absenceCriticalDays), to: bandOf(p.days, yellow, red) }))
+    .filter(m => m.from !== m.to)
   const days = [
     ['Yellow after', 'No check-in for this long.', 'warn', absenceWarningDays, setAbsenceWarningDays],
     ['Red after', 'No check-in for this long.', 'crit', absenceCriticalDays, setAbsenceCriticalDays],
@@ -183,17 +201,40 @@ export default function SettingsClient(initial: Props) {
             <p>When a client turns yellow or red, and when flat weight counts as stuck.</p>
           </header>
           <div>
-            <div className={s.gauge} aria-hidden>
-              <div className={s.bar}>
-                <i className={s.ok} style={{ flexGrow: yellow }} />
+            <div className={s.gauge}>
+              <div className={s.bar} aria-hidden>
+                <i className={s.ok} style={{ flexGrow: yellow + 1 }} />
                 <i className={s.warn} style={{ flexGrow: red - yellow }} />
                 <i className={s.crit} style={{ flexGrow: Math.max(1, span - red) }} />
+                {people.map((p, i) => (
+                  <b key={i} className={s.pin} style={{ left: `${(Math.min(p.days, span) / span) * 100}%`, bottom: `${p.stack * 7}px` }} title={`${p.name}: ${p.days} days`} />
+                ))}
               </div>
-              <div className={s.ticks}>
-                <span style={{ flexGrow: yellow }}>day 0</span>
-                <span style={{ flexGrow: red - yellow }}>{yellow}d</span>
-                <span style={{ flexGrow: Math.max(1, span - red) }}>{red}d without check-in</span>
+              <div className={s.ticks} aria-hidden>
+                <span style={{ flexGrow: yellow + 1 }}>today</span>
+                <span style={{ flexGrow: red - yellow }}>after {yellow}d</span>
+                <span style={{ flexGrow: Math.max(1, span - red) }}>after {red}d</span>
               </div>
+              <p className={s.sum}>
+                {initial.roster.length === 0 ? (
+                  'No active clients yet. Your limits apply once they start checking in.'
+                ) : (
+                  <>
+                    With these limits, right now: <b className={s.gn}>{count.green} on track</b>, <b className={s.yl}>{count.yellow} yellow</b>, <b className={s.rd}>{count.red} red</b>.
+                    {moved.length > 0 && <> Saving moves {moved.map(m => `${m.name} (${m.from} to ${m.to})`).join(', ')}.</>}
+                  </>
+                )}
+              </p>
+              {initial.roster.length > 0 && (
+                <ul className={s.who2}>
+                  {people.map((p, i) => (
+                    <li key={i}>
+                      <i className={`${s.dot} ${s[p.band === 'green' ? 'ok' : p.band === 'yellow' ? 'warn' : 'crit']}`} />
+                      {p.name} <span>{p.never ? 'never checked in' : p.days === 0 ? 'checked in today' : `${p.days}d ago`}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
             {days.map(([label, sub, tone, value, set]) => (
               <div key={label} className={s.row}>

@@ -31,10 +31,29 @@ export default async function SettingsPage() {
     return <p className="empty bad">Failed to load settings.</p>
   }
 
+  // Live roster: days since each active client's last check-in, so thresholds can be previewed on real people.
+  const { data: clientRows } = await supabase.from('clients').select('id')
+  const ids = (clientRows ?? []).map(c => c.id)
+  let roster: { name: string; days: number | null }[] = []
+  if (ids.length > 0) {
+    const [{ data: people }, { data: logs }] = await Promise.all([
+      supabase.from('platform_users').select('id, full_name, status').in('id', ids).eq('status', 'active'),
+      supabase.from('daily_logs').select('client_id, log_date').in('client_id', ids).order('log_date', { ascending: false }).limit(5000),
+    ])
+    const last = new Map<string, string>()
+    for (const l of logs ?? []) if (!last.has(l.client_id)) last.set(l.client_id, l.log_date)
+    const today = Date.now()
+    roster = (people ?? []).map(p => {
+      const d = last.get(p.id)
+      return { name: p.full_name || 'Client', days: d ? Math.max(0, Math.floor((today - new Date(d).getTime()) / 86400000)) : null }
+    })
+  }
+
   const settings = (coach.settings ?? {}) as Record<string, unknown>
 
   return (
     <SettingsClient
+      roster={roster}
       coachName={platformUser?.full_name ?? ''}
       coachEmail={platformUser?.email ?? user.email ?? ''}
       workspaceName={coach.workspace_name}
