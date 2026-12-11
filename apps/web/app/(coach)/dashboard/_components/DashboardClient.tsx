@@ -1,7 +1,7 @@
 'use client'
 
-import { Fragment, useMemo, useState } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
+import { ChevronDown, LayoutGrid, List, RotateCw } from 'lucide-react'
 import { createSupabaseBrowserClient } from '@coaching/supabase/browser'
 import { buildRows, rowsFor, shortDate, DAYS, type Alert, type Client, type FlashCard, type Log, type Row, type Tab } from './today'
 import s from './today.module.css'
@@ -67,6 +67,19 @@ export default function DashboardClient({
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
   const [open, setOpen] = useState<string | null>(null)
+  const [view, setView] = useState<'cards' | 'list'>('cards')
+  const [flipped, setFlipped] = useState<string | null>(null)
+  useEffect(() => {
+    try {
+      if (localStorage.getItem('today-view') === 'list') setView('list')
+    } catch {}
+  }, [])
+  function chooseView(v: 'cards' | 'list') {
+    setView(v)
+    try {
+      localStorage.setItem('today-view', v)
+    } catch {}
+  }
   // Drafts live here so closing a row does not lose an unsaved note.
   const [drafts, setDrafts] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState<Record<string, boolean>>({})
@@ -135,6 +148,10 @@ export default function DashboardClient({
             </button>
           ))}
         </div>
+        <div className={s.toggle} role="group" aria-label="View">
+          <button type="button" aria-pressed={view === 'cards'} onClick={() => chooseView('cards')}><LayoutGrid size={14} aria-hidden="true" />Cards</button>
+          <button type="button" aria-pressed={view === 'list'} onClick={() => chooseView('list')}><List size={14} aria-hidden="true" />List</button>
+        </div>
         <div className={s.find}>
           <input
             className={s.input}
@@ -185,6 +202,97 @@ export default function DashboardClient({
       </div>
       {loadFailed && <div className={s.line}><span className="bad" role="alert">Some data did not load. Reload the page.</span></div>}
 
+      {view === 'cards' && shown.length > 0 && (
+        <div className={s.cards}>
+          {shown.map(r => {
+            const card = r.card
+            const isFlipped = flipped === r.id
+            const draft = card ? drafts[card.id] ?? card.notes ?? '' : ''
+            const plan = planByClientId[r.id]
+            const maxSteps = Math.max(1, ...r.days.map(d => d?.steps ?? 0))
+            const steps = r.steps?.toLocaleString('en-US')
+            const msg = message[r.id]
+            const tone = r.clientStatus === 'paused' ? 'paused' : card?.status ?? 'none'
+            return (
+              <article key={r.id} className={s.flip} data-flipped={isFlipped ? '' : undefined} data-status={tone}>
+                <div className={s.inner}>
+                  <div className={`${s.face} ${s.front}`} aria-hidden={isFlipped}>
+                    <header>
+                      <a className={s.who} href={`/clients/${r.id}`}>{r.name}</a>
+                      <span className={s.chip}>{r.clientStatus === 'paused' ? 'Paused' : card ? STATUS_LABEL[card.status] ?? card.status : 'New'}</span>
+                    </header>
+                    <p className={`${s.why} ${r.rank === 0 ? 'bad' : s.warn}`}>{r.why ?? ' '}</p>
+                    <div className={s.big}>
+                      <strong>{r.kg?.toFixed(1) ?? '-'}<small>kg</small></strong>
+                      <span className={s.trend}>
+                        <Spark points={r.points} />
+                        {r.change === null ? <span className="mute">-</span> : `${r.change > 0 ? '+' : ''}${r.change.toFixed(1)}`}
+                      </span>
+                    </div>
+                    <div className={s.strip}>
+                      <span className={s.days}>{r.days.map((d, i) => <i key={i} data-on={d ? '' : undefined} />)}</span>
+                      <span>{r.logged}/{DAYS}</span>
+                      <span className="mute">{seen(r.days)}</span>
+                    </div>
+                    <p className={`${s.ask} ${r.question ? '' : 'mute'}`} title={r.question ?? undefined}>
+                      {r.question ?? 'No question this fortnight.'}
+                    </p>
+                    <footer>
+                      <a className="b main tap" href={`/messages/${r.id}`}>{r.question ? 'Reply' : 'Message'}</a>
+                      <button type="button" className="b" tabIndex={isFlipped ? -1 : 0} onClick={() => setFlipped(r.id)}>
+                        Details <RotateCw size={12} aria-hidden="true" />
+                      </button>
+                    </footer>
+                  </div>
+
+                  <div className={`${s.face} ${s.back}`} aria-hidden={!isFlipped}>
+                    <header>
+                      <strong>{r.name}</strong>
+                      <button type="button" className="b" tabIndex={isFlipped ? 0 : -1} onClick={() => setFlipped(null)}>
+                        Back <RotateCw size={12} aria-hidden="true" />
+                      </button>
+                    </header>
+                    <dl className={s.facts2}>
+                      <div><dt>Status</dt><dd>{card ? `${STATUS_LABEL[card.status] ?? card.status}${card.reason && card.status !== 'green' ? `: ${card.reason}` : ''}` : 'No status yet'}</dd></div>
+                      <div><dt>Plan</dt><dd>{plan ? `${plan.title}, week ${plan.week}` : 'No plan'}</dd></div>
+                      <div><dt>Steps</dt><dd>{steps ?? '-'}{r.stepsDate && r.stepsDate !== today ? ` (${shortDate(r.stepsDate)})` : ''}</dd></div>
+                    </dl>
+                    <div className={s.bars} role="img" aria-label={`Steps, last ${DAYS} days`}>
+                      {r.days.map((d, i) => (
+                        <i key={i} data-on={d ? '' : undefined} style={{ height: d?.steps ? Math.max(4, (d.steps / maxSteps) * 26) : 4 }} />
+                      ))}
+                    </div>
+                    {card && (
+                      <textarea
+                        className={`${s.input} ${s.note}`}
+                        aria-label={`Coach notes for ${r.name}`}
+                        placeholder="Coach note"
+                        tabIndex={isFlipped ? 0 : -1}
+                        value={draft}
+                        onChange={e => setDrafts(d => ({ ...d, [card.id]: e.target.value }))}
+                      />
+                    )}
+                    <footer>
+                      {card && (
+                        <button type="button" className="b main" tabIndex={isFlipped ? 0 : -1} disabled={busy[r.id] || draft === (card.notes ?? '')} onClick={() => saveNote(card, draft)}>
+                          Save note
+                        </button>
+                      )}
+                      <button type="button" className="b" tabIndex={isFlipped ? 0 : -1} disabled={busy[r.id]} onClick={() => refresh(r.id)}>
+                        {busy[r.id] ? 'Working...' : 'Refresh'}
+                      </button>
+                      <a className="b tap" tabIndex={isFlipped ? 0 : -1} href={`/clients/${r.id}`}>Open file</a>
+                      {msg?.text && <span role="status" className={msg.bad ? 'bad' : 'mute'}>{msg.text}</span>}
+                    </footer>
+                  </div>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      )}
+
+      {view === 'list' && (<>
       {shown.length > 0 && (
         <div className="r cols">
           <span>Client</span>
@@ -304,6 +412,8 @@ export default function DashboardClient({
           </Fragment>
         )
       })}
+
+      </>)}
 
       {shown.length === 0 && (
         <div className="empty">

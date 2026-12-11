@@ -171,3 +171,36 @@
   .screen { --cols: minmax(150px, 1.2fr) 56px 118px 70px 150px minmax(0, 1.1fr) 100px minmax(0, 1.4fr) 124px; }
   .xl { display: block; }
 }
+
+.toggle { display: inline-flex; border: 1px solid var(--rule); border-radius: 4px; overflow: hidden; }
+.toggle button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 0; background: none; color: var(--mute); font-size: 12px; font-weight: 700; cursor: pointer; }
+.toggle button[aria-pressed='true'] { background: var(--ink); color: var(--bg); }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 16px; padding: 20px 24px; }
+.flip { perspective: 1200px; --edge: var(--rule); }
+.flip[data-status='red'] { --edge: var(--bad); }
+.flip[data-status='yellow'] { --edge: #f2b01e; }
+.flip[data-status='green'] { --edge: var(--ok); }
+.inner { display: grid; transition: transform 0.35s ease; transform-style: preserve-3d; }
+.flip[data-flipped] .inner { transform: rotateY(180deg); }
+.face { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 14px; background: var(--bg); border: 1px solid var(--rule); border-top: 4px solid var(--edge); border-radius: 4px; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: visibility 0s 0.17s; }
+.back { transform: rotateY(180deg); background: var(--hi); }
+.flip:not([data-flipped]) .back, .flip[data-flipped] .front { visibility: hidden; }
+.face header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.face header strong { font-size: 15px; }
+.face .who { font-size: 16px; }
+.chip { flex-shrink: 0; padding: 2px 8px; border: 1px solid var(--edge); border-radius: 10px; font-size: 11px; font-weight: 700; }
+.face .why { margin: -4px 0 0; min-height: 15px; font-size: 11px; font-weight: 600; }
+.big { display: flex; align-items: flex-end; justify-content: space-between; }
+.big strong { font-size: 34px; line-height: 1; font-weight: 800; letter-spacing: -0.02em; }
+.big small { margin-left: 3px; font-size: 13px; color: var(--mute); font-weight: 600; }
+.face .strip { gap: 10px; font-size: 12px; }
+.ask { margin: 0; min-height: 36px; font-size: 13px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.face footer { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: auto; }
+.facts2 { display: grid; gap: 6px; margin: 0; font-size: 12px; }
+.facts2 div { display: flex; justify-content: space-between; gap: 12px; }
+.facts2 dt { color: var(--mute); }
+.facts2 dd { margin: 0; font-weight: 700; text-align: right; }
+.back .note { min-height: 56px; flex: 1; }
+@media (prefers-reduced-motion: reduce) { .inner, .face { transition: none; } }
+@media (max-width: 767px) { .cards { grid-template-columns: minmax(0, 1fr); padding: 14px; gap: 12px; } }
