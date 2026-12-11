@@ -183,7 +183,7 @@
 .flip[data-status='green'] { --edge: var(--ok); }
 .inner { display: grid; transition: transform 0.35s ease; transform-style: preserve-3d; }
 .flip[data-flipped] .inner { transform: rotateY(180deg); }
-.face { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 14px; background: var(--bg); border: 1px solid var(--rule); border-top: 4px solid var(--edge); border-radius: 4px; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: visibility 0s 0.17s; }
+.face { grid-area: 1 / 1; display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 14px; background: var(--bg); border: 1px solid var(--rule); border-top: 4px solid var(--edge); border-radius: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: visibility 0s 0.17s; }
 .back { transform: rotateY(180deg); background: var(--hi); }
 .flip:not([data-flipped]) .back, .flip[data-flipped] .front { visibility: hidden; }
 .face header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
