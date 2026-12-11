@@ -152,14 +152,31 @@ export default function DashboardClient({
         </div>
       </div>
 
-      <div className={s.line}>
-        <span>{active.length} active</span>
-        <span className={missing ? 'bad' : undefined}>{missing} not checked in today</span>
-        <span>{active.length ? Math.round(((active.length - missing) / active.length) * 100) : 0}% adherence</span>
-        <a href="/messages">{unreadCount} unread {unreadCount === 1 ? 'message' : 'messages'}</a>
-        {trialEndsAt && <span className={s.warn}>Trial ends {shortDate(trialEndsAt)}</span>}
-        {loadFailed && <span className="bad" role="alert">Some data did not load. Reload the page.</span>}
+      <div className={s.stats}>
+        <div>
+          <b>{active.length}</b>
+          <span>active clients</span>
+        </div>
+        <div className={missing ? s.statBad : undefined}>
+          <b>{missing}</b>
+          <span>not checked in today</span>
+        </div>
+        <div>
+          <b>{active.length ? Math.round(((active.length - missing) / active.length) * 100) : 0}%</b>
+          <span>adherence today</span>
+        </div>
+        <a href="/messages" className={unreadCount ? s.statHot : undefined}>
+          <b>{unreadCount}</b>
+          <span>unread {unreadCount === 1 ? 'message' : 'messages'}</span>
+        </a>
+        {trialEndsAt && (
+          <div className={s.warn}>
+            <b>{shortDate(trialEndsAt)}</b>
+            <span>trial ends</span>
+          </div>
+        )}
       </div>
+      {loadFailed && <div className={s.line}><span className="bad" role="alert">Some data did not load. Reload the page.</span></div>}
 
       {shown.length > 0 && (
         <div className="r cols">
@@ -183,7 +200,7 @@ export default function DashboardClient({
         const msg = message[r.id]
         return (
           <Fragment key={r.id}>
-            <div className="r">
+            <div className="r" data-status={r.clientStatus === 'paused' ? 'paused' : card?.status}>
               <div>
                 <a className={`${s.who} cut`} href={`/clients/${r.id}`}>{r.name}</a>
                 {r.why && <span className={`${s.why} cut ${r.rank === 0 ? 'bad' : s.warn}`} title={r.why}>{r.why}</span>}

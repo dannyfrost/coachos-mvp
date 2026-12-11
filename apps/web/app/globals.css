@@ -86,7 +86,17 @@ button, input, select, textarea {
 }
 .topnav a[aria-current] {
   border-bottom-color: var(--line);
+  color: var(--ink);
+  background: var(--hi);
 }
+.topnav a[aria-current] svg { color: var(--line); }
+.topnav { height: 56px; gap: 2px; }
+.topnav-brand { display: inline-flex; align-items: baseline; gap: 8px; }
+.topnav-brand small { font-size: 11px; font-weight: 600; font-stretch: 100%; color: var(--mute); max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.topnav-mark { align-self: center; width: 14px; height: 14px; background: var(--line); border-radius: 2px; transform: rotate(45deg); margin-right: 2px; }
+.topnav-gap { margin-left: 10px; }
+.topnav-sep { width: 1px; height: 22px; margin: 0 8px; background: var(--rule); flex-shrink: 0; }
+.topnav a:hover, .topnav button:hover { background: var(--hi); }
 
 /* Shared screen parts from the mockups. Reuse these on every coach screen. */
 .screen {

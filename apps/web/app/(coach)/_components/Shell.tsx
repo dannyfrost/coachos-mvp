@@ -12,6 +12,9 @@ import {
   BarChart3,
   Settings,
   MoreHorizontal,
+  Sun,
+  Moon,
+  LogOut,
   type LucideIcon,
 } from 'lucide-react'
 import { T, font } from '../../../lib/design-system'
@@ -220,15 +223,17 @@ export function Shell({
       style={{ display: 'flex', flexDirection: 'column', background: T.surface, fontFamily: font.body }}
     >
       <nav className="topnav" aria-label="Main">
-        <span className="topnav-brand" title={`${workspaceName} · ${coachName}`}>CoachOS</span>
+        <span className="topnav-brand" title={`${workspaceName} · ${coachName}`}><i className="topnav-mark" aria-hidden />CoachOS<small>{workspaceName}</small></span>
         {NAV.map((item) => (
-          <a key={item.id} href={item.href} aria-current={pathname.startsWith(item.href) ? 'page' : undefined}>
+          <a key={item.id} href={item.href} aria-current={pathname.startsWith(item.href) ? 'page' : undefined} className={item.id === 'team' ? 'topnav-gap' : undefined}>
+            <item.Icon size={16} strokeWidth={2.2} aria-hidden />
             {item.label}
             {item.id === 'messages' && <UnreadBadge n={unread} />}
           </a>
         ))}
-        <button type="button" onClick={toggleTheme}>{night ? 'Day' : 'Night'}</button>
-        <button type="button" onClick={handleSignOut}>Sign out</button>
+        <span className="topnav-sep" aria-hidden />
+        <button type="button" onClick={toggleTheme}>{night ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}{night ? 'Day' : 'Night'}</button>
+        <button type="button" onClick={handleSignOut}><LogOut size={16} aria-hidden />Sign out</button>
       </nav>
 
       <nav

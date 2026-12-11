@@ -115,3 +115,44 @@
   /* clear the fixed bottom bar */
   .screen { padding-bottom: calc(var(--bottombar) + 16px); }
 }
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--rule);
+}
+.stats > * {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 150px;
+  padding: 16px 24px;
+  border-right: 1px solid var(--rule);
+  color: var(--ink);
+  text-decoration: none;
+}
+.stats > *:last-child { border-right: 0; }
+.stats b {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+.stats span {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--mute);
+}
+.stats .statBad b { color: var(--bad); }
+.stats .statHot b { color: var(--line); }
+.stats a:hover { background: var(--hi); }
+.screen :global(.r[data-status='red']) { box-shadow: inset 4px 0 0 var(--bad); }
+.screen :global(.r[data-status='yellow']) { box-shadow: inset 4px 0 0 #f2b01e; }
+.screen :global(.r[data-status='green']) { box-shadow: inset 4px 0 0 var(--ok); }
+.screen :global(.r[data-status='paused']) { box-shadow: inset 4px 0 0 var(--rule); }
+.screen :global(.r:not(.cols)) { min-height: 54px; }
+.screen :global(.bar) { padding-top: 16px; padding-bottom: 14px; }
+@media (max-width: 767px) {
+  .stats > * { padding: 12px 14px; flex-basis: 45%; border-bottom: 1px solid var(--rule); }
+  .stats b { font-size: 26px; }
+}
