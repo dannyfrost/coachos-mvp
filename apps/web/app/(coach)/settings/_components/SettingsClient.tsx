@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { createSupabaseBrowserClient } from '@coaching/supabase/browser'
 import { enablePush } from '../../../../lib/push'
-import s from '../../reports/screens.module.css'
+import s from './settings.module.css'
 
 const TIMEZONES =
   typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : ['UTC', 'America/New_York', 'Europe/London']
@@ -98,85 +98,159 @@ export default function SettingsClient(initial: Props) {
   }
 
   const zones = TIMEZONES.includes(timezone) ? TIMEZONES : [timezone, ...TIMEZONES]
+  const yellow = Math.max(1, absenceWarningDays || 1)
+  const red = Math.max(yellow + 1, absenceCriticalDays || 1)
+  const span = Math.round(red * 1.5)
   const days = [
-    ['Yellow after', 'No check-in for this long.', absenceWarningDays, setAbsenceWarningDays],
-    ['Red after', 'No check-in for this long.', absenceCriticalDays, setAbsenceCriticalDays],
-    ['Weight stuck after', 'Weight unchanged over this window.', weightStagnationDays, setWeightStagnationDays],
+    ['Yellow after', 'No check-in for this long.', 'warn', absenceWarningDays, setAbsenceWarningDays],
+    ['Red after', 'No check-in for this long.', 'crit', absenceCriticalDays, setAbsenceCriticalDays],
+    ['Weight stuck after', 'Weight unchanged over this window.', '', weightStagnationDays, setWeightStagnationDays],
   ] as const
   const escalations = [
     ['24 hours', 'First missed check-in.', escalation24h, setEscalation24h],
     ['48 hours', 'Second missed check-in.', escalation48h, setEscalation48h],
     ['72 hours', 'Third missed check-in. Urgent.', escalation72h, setEscalation72h],
   ] as const
+  const status = error ?? (saved ? 'Saved' : dirty ? 'Unsaved changes' : 'All changes saved')
 
   return (
-    <div className={`screen ${s.page}`}>
+    <div className="screen">
       <form
+        className={s.wrap}
         onSubmit={handleSave}
         onChange={() => {
           setDirty(true)
           setSaved(false)
         }}
       >
-        <h2 className={s.section}>Workspace</h2>
-        <div className={s.set}>
-          <b>Workspace name</b>
-          <input className={s.field} required minLength={2} maxLength={50} aria-label="Workspace name" value={workspaceName} onChange={e => setWorkspaceName(e.target.value)} />
+        <div className={s.head}>
+          <h1>Settings</h1>
+          <span>{workspaceName}</span>
         </div>
-        <div className={s.set}>
-          <b>Timezone</b>
-          <select className={s.field} aria-label="Timezone" value={timezone} onChange={e => setTimezone(e.target.value)}>
-            {zones.map(tz => (
-              <option key={tz} value={tz}>
-                {tz}
-              </option>
+
+        <section className={s.sec}>
+          <header>
+            <h2>Workspace</h2>
+            <p>Your name on the account, your clock, and how you get pinged.</p>
+          </header>
+          <div>
+            <div className={s.row}>
+              <div className={s.lab}>
+                <b>Workspace name</b>
+              </div>
+              <input className={s.input} required minLength={2} maxLength={50} aria-label="Workspace name" value={workspaceName} onChange={e => setWorkspaceName(e.target.value)} />
+            </div>
+            <div className={s.row}>
+              <div className={s.lab}>
+                <b>Timezone</b>
+                <small>Used for daily check-in cut-offs.</small>
+              </div>
+              <select className={s.input} aria-label="Timezone" value={timezone} onChange={e => setTimezone(e.target.value)}>
+                {zones.map(tz => (
+                  <option key={tz} value={tz}>
+                    {tz}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className={s.row}>
+              <div className={s.who}>
+                <div className={s.av} aria-hidden>
+                  {(initial.coachName || initial.coachEmail).charAt(0)}
+                </div>
+                <div>
+                  <b>{initial.coachName}</b>
+                  <small>{initial.coachEmail}</small>
+                </div>
+              </div>
+              <small className={s.lab}>Contact support to change these.</small>
+            </div>
+            <div className={s.row}>
+              <div className={s.lab} role="status">
+                <b>Notifications on this device</b>
+                <small>{pushMsg ?? 'When a client messages you. On iPhone, add this site to your Home Screen first.'}</small>
+              </div>
+              <button type="button" className="b" disabled={pushBusy} onClick={handleEnablePush}>
+                {pushBusy ? 'Enabling…' : 'Enable notifications'}
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <section className={s.sec}>
+          <header>
+            <h2>Client health</h2>
+            <p>When a client turns yellow or red, and when flat weight counts as stuck.</p>
+          </header>
+          <div>
+            <div className={s.gauge} aria-hidden>
+              <div className={s.bar}>
+                <i className={s.ok} style={{ flexGrow: yellow }} />
+                <i className={s.warn} style={{ flexGrow: red - yellow }} />
+                <i className={s.crit} style={{ flexGrow: Math.max(1, span - red) }} />
+              </div>
+              <div className={s.ticks}>
+                <span style={{ flexGrow: yellow }}>day 0</span>
+                <span style={{ flexGrow: red - yellow }}>{yellow}d</span>
+                <span style={{ flexGrow: Math.max(1, span - red) }}>{red}d without check-in</span>
+              </div>
+            </div>
+            {days.map(([label, sub, tone, value, set]) => (
+              <div key={label} className={s.row}>
+                <div className={s.lab}>
+                  <b>
+                    {tone && <i className={`${s.dot} ${s[tone]}`} />}
+                    {label}
+                  </b>
+                  <small>{sub}</small>
+                </div>
+                <div className={s.ctl}>
+                  <div className={s.step}>
+                    <button type="button" aria-label={`${label}: one day less`} disabled={value <= 1} onClick={() => { set(Math.max(1, value - 1)); setDirty(true); setSaved(false) }}>
+                      −
+                    </button>
+                    <input type="number" min={1} required aria-label={`${label}, days`} value={value} onChange={e => set(Number(e.target.value))} />
+                    <button type="button" aria-label={`${label}: one day more`} onClick={() => { set(value + 1); setDirty(true); setSaved(false) }}>
+                      +
+                    </button>
+                  </div>
+                  <span className={s.unit}>days</span>
+                </div>
+              </div>
             ))}
-          </select>
-        </div>
-        <div className={s.set}>
-          <b>Your account</b>
-          <span>
-            {initial.coachName}, {initial.coachEmail}
-          </span>
-          <small>Contact support to change these.</small>
-        </div>
-        <div className={s.set}>
-          <b>Notifications on this device</b>
-          <button type="button" className="b" disabled={pushBusy} onClick={handleEnablePush}>
-            {pushBusy ? 'Enabling…' : 'Enable notifications'}
-          </button>
-          <small role="status">{pushMsg ?? 'When a client messages you. On iPhone, add this site to your Home Screen first.'}</small>
-        </div>
+          </div>
+        </section>
 
-        <h2 className={s.section}>Client health</h2>
-        {days.map(([label, sub, value, set]) => (
-          <div key={label} className={s.set}>
-            <b>{label}</b>
-            <span>
-              <input className={s.field} style={{ width: 80 }} type="number" min={1} required aria-label={`${label}, days`} value={value} onChange={e => set(Number(e.target.value))} /> days
+        <section className={s.sec} style={{ borderBottom: 0 }}>
+          <header>
+            <h2>Escalation</h2>
+            <p>Which missed check-in stages raise an alert.</p>
+          </header>
+          <div>
+            {escalations.map(([label, sub, on, set]) => (
+              <div key={label} className={s.row}>
+                <div className={s.lab}>
+                  <b>{label}</b>
+                  <small>{sub}</small>
+                </div>
+                <label className={s.sw}>
+                  <input type="checkbox" aria-label={`${label} escalation`} checked={on} onChange={e => set(e.target.checked)} />
+                  <span />
+                </label>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <div className={s.dock}>
+          <div className={s.dockIn}>
+            <span role="status" className={`${error ? 'bad' : ''} ${dirty && !saved && !error ? s.dirty : ''}`}>
+              {status}
             </span>
-            <small>{sub}</small>
+            <button type="submit" className="b main" disabled={saving || !dirty}>
+              {saving ? 'Saving…' : 'Save settings'}
+            </button>
           </div>
-        ))}
-
-        <h2 className={s.section}>Escalation</h2>
-        {escalations.map(([label, sub, on, set]) => (
-          <div key={label} className={s.set}>
-            <b>{label}</b>
-            <label>
-              <input type="checkbox" className={s.check} aria-label={`${label} escalation`} checked={on} onChange={e => set(e.target.checked)} />
-            </label>
-            <small>{sub}</small>
-          </div>
-        ))}
-
-        <div className={s.save}>
-          <button type="submit" className="b main" disabled={saving}>
-            {saving ? 'Saving…' : 'Save settings'}
-          </button>
-          <span role="status" className={error ? 'bad' : undefined}>
-            {error ?? (saved ? 'Saved' : dirty ? 'Unsaved changes' : '')}
-          </span>
         </div>
       </form>
     </div>
