@@ -28,6 +28,13 @@ const TABS: { id: Tab; label: string; empty: string }[] = [
 
 const STATUS_LABEL: Record<string, string> = { red: 'At risk', yellow: 'Needs attention', green: 'On track' }
 
+function seen(days: Row['days']): string {
+  const i = days.map(d => !!d).lastIndexOf(true)
+  if (i < 0) return 'Never'
+  const ago = days.length - 1 - i
+  return ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : `${ago} days ago`
+}
+
 function Spark({ points }: { points: Row['points'] }) {
   if (points.length < 2) return <svg className={s.spark} aria-hidden="true" />
   const kgs = points.map(p => p[1])
@@ -184,7 +191,9 @@ export default function DashboardClient({
           <span>kg</span>
           <span>{DAYS} days</span>
           <span className={s.wide}>Steps</span>
-          <span className={s.wide}>Logged</span>
+          <span className={s.wide}>Last {DAYS} days</span>
+          <span className={s.xl}>Plan</span>
+          <span className={s.xl}>Last seen</span>
           <span className={s.wide}>Question</span>
           <span />
         </div>
@@ -216,7 +225,14 @@ export default function DashboardClient({
               >
                 {steps ?? '-'}
               </span>
-              <span className={s.wide}>{r.logged}/{DAYS}</span>
+              <span className={`${s.wide} ${s.strip}`} title={`${r.logged} of ${DAYS} days logged`}>
+                <span className={s.days}>
+                  {r.days.map((d, i) => <i key={i} data-on={d ? '' : undefined} />)}
+                </span>
+                {r.logged}/{DAYS}
+              </span>
+              <span className={`${s.xl} cut ${plan ? '' : 'mute'}`}>{plan ? `${plan.title}, wk ${plan.week}` : 'No plan'}</span>
+              <span className={`${s.xl} ${r.today ? '' : 'mute'}`}>{seen(r.days)}</span>
               <span
                 className={`${s.question} cut mute`}
                 title={r.question ? `${shortDate(r.questionDate!)}: ${r.question}` : undefined}

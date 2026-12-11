@@ -1,5 +1,5 @@
 .screen {
-  --cols: minmax(130px, 1.3fr) 56px 118px 62px 52px minmax(0, 1.6fr) 124px;
+  --cols: minmax(130px, 1.3fr) 56px 118px 70px 150px minmax(0, 1.6fr) 124px;
 }
 .line {
   display: flex;
@@ -104,7 +104,7 @@
 @media (max-width: 899px) {
   .screen { --cols: minmax(0, 1fr) 40px 76px 122px; }
   .screen :global(.r) { gap: 6px; }
-  .wide { display: none; }
+  .wide, .xl { display: none; }
   .question { grid-column: 1 / -1; grid-row: 2; }
   .question:empty { display: none; }
   .spark { width: 32px; }
@@ -155,4 +155,19 @@
 @media (max-width: 767px) {
   .stats > * { padding: 12px 14px; flex-basis: 45%; border-bottom: 1px solid var(--rule); }
   .stats b { font-size: 26px; }
+}
+
+.xl { display: none; }
+.strip { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.days { display: inline-flex; align-items: flex-end; gap: 2px; }
+.days i { width: 5px; height: 14px; background: var(--rule); }
+.days i[data-on] { background: var(--line); }
+.screen :global(.r:not(.cols)) { min-height: 48px; }
+@media (min-width: 900px) {
+  .stats > * { padding: 12px 20px; }
+  .stats b { font-size: 28px; }
+}
+@media (min-width: 1300px) {
+  .screen { --cols: minmax(150px, 1.2fr) 56px 118px 70px 150px minmax(0, 1.1fr) 100px minmax(0, 1.4fr) 124px; }
+  .xl { display: block; }
 }
