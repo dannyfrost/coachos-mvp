@@ -218,25 +218,41 @@ export default function DashboardClient({
                 <div className={s.inner}>
                   <div className={`${s.face} ${s.front}`} aria-hidden={isFlipped}>
                     <header>
-                      <a className={s.who} href={`/clients/${r.id}`}>{r.name}</a>
+                      <div>
+                        <a className={s.who} href={`/clients/${r.id}`}>{r.name}</a>
+                        {r.why && <span className={`${s.why} ${r.rank === 0 ? 'bad' : s.warn}`} title={r.why}>{r.why}</span>}
+                      </div>
                       <span className={s.chip}>{r.clientStatus === 'paused' ? 'Paused' : card ? STATUS_LABEL[card.status] ?? card.status : 'New'}</span>
                     </header>
-                    <p className={`${s.why} ${r.rank === 0 ? 'bad' : s.warn}`}>{r.why ?? ' '}</p>
-                    <div className={s.big}>
-                      <strong>{r.kg?.toFixed(1) ?? '-'}<small>kg</small></strong>
-                      <span className={s.trend}>
-                        <Spark points={r.points} />
-                        {r.change === null ? <span className="mute">-</span> : `${r.change > 0 ? '+' : ''}${r.change.toFixed(1)}`}
-                      </span>
+                    <div className={s.metrics}>
+                      <div>
+                        <small>Weight</small>
+                        <strong>{r.kg?.toFixed(1) ?? '-'}<em>kg</em></strong>
+                      </div>
+                      <div>
+                        <small>{DAYS} days</small>
+                        <strong className={s.trend}>
+                          <Spark points={r.points} />
+                          {r.change === null ? '-' : `${r.change > 0 ? '+' : ''}${r.change.toFixed(1)}`}
+                        </strong>
+                      </div>
+                      <div>
+                        <small>Steps</small>
+                        <strong className={r.stepsDate === today ? '' : 'mute'}>{steps ?? '-'}</strong>
+                      </div>
                     </div>
-                    <div className={s.strip}>
+                    <div className={s.checkins}>
+                      <small>Check-ins</small>
                       <span className={s.days}>{r.days.map((d, i) => <i key={i} data-on={d ? '' : undefined} />)}</span>
-                      <span>{r.logged}/{DAYS}</span>
-                      <span className="mute">{seen(r.days)}</span>
+                      <b>{r.logged}/{DAYS}</b>
+                      <span className={r.today ? '' : 'mute'}>{seen(r.days)}</span>
                     </div>
-                    <p className={`${s.ask} ${r.question ? '' : 'mute'}`} title={r.question ?? undefined}>
-                      {r.question ?? 'No question this fortnight.'}
-                    </p>
+                    {r.question && (
+                      <p className={s.ask} title={r.question}>
+                        <small>Question</small>
+                        {r.question}
+                      </p>
+                    )}
                     <footer>
                       <a className="b main tap" href={`/messages/${r.id}`}>{r.question ? 'Reply' : 'Message'}</a>
                       <button type="button" className="b" tabIndex={isFlipped ? -1 : 0} onClick={() => setFlipped(r.id)}>
@@ -281,7 +297,7 @@ export default function DashboardClient({
                       <button type="button" className="b" tabIndex={isFlipped ? 0 : -1} disabled={busy[r.id]} onClick={() => refresh(r.id)}>
                         {busy[r.id] ? 'Working...' : 'Refresh'}
                       </button>
-                      <a className="b tap" tabIndex={isFlipped ? 0 : -1} href={`/clients/${r.id}`}>Open file</a>
+                      <a className="b tap" tabIndex={isFlipped ? 0 : -1} href={`/clients/${r.id}`}>Open profile</a>
                       {msg?.text && <span role="status" className={msg.bad ? 'bad' : 'mute'}>{msg.text}</span>}
                     </footer>
                   </div>
@@ -404,7 +420,7 @@ export default function DashboardClient({
                   <button type="button" className="b" disabled={busy[r.id]} onClick={() => refresh(r.id)}>
                     {busy[r.id] ? 'Working...' : 'Refresh status'}
                   </button>
-                  <a className="b tap" href={`/clients/${r.id}`}>Open file</a>
+                  <a className="b tap" href={`/clients/${r.id}`}>Open profile</a>
                   {msg?.text && <span role="status" className={msg.bad ? 'bad' : 'mute'}>{msg.text}</span>}
                 </div>
               </div>

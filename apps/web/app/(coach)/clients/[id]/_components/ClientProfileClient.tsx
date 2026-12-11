@@ -92,6 +92,7 @@ export default function ClientProfileClient({
   const [photo, setPhoto] = useState<{ url: string; alt: string } | null>(null)
   const [openDay, setOpenDay] = useState<string | null>(null)
   const [allAbsences, setAllAbsences] = useState(false)
+  const [showEmpty, setShowEmpty] = useState(false)
 
   // "Today" and message times depend on the browser's timezone, so they fill in after mount.
   const [now, setNow] = useState<Date | null>(null)
@@ -124,7 +125,11 @@ export default function ClientProfileClient({
     }
   }
 
-  const days = buildDays(logs, mealEntries)
+  const allDays = buildDays(logs, mealEntries)
+  const isEmptyDay = (d: (typeof allDays)[number]) =>
+    !d.breakfast && !d.lunch && !d.dinner && d.snacks.length === 0 && d.log?.weight == null && !d.log?.steps && !d.log?.questions
+  const days = showEmpty ? allDays : allDays.filter(d => !isEmptyDay(d))
+  const hiddenDays = allDays.length - allDays.filter(d => !isEmptyDay(d)).length
   const weight = trendOf(logs, 'weight')
   const steps = trendOf(logs, 'steps')
   const today = now?.toLocaleDateString('en-CA') // YYYY-MM-DD
@@ -159,7 +164,7 @@ export default function ClientProfileClient({
   )
 
   const cell = (date: string, entry: MealEntryData | null, name: string) =>
-    entry ? meal(date, entry, name) : <span className="mute">No entry</span>
+    entry ? meal(date, entry, name) : <span className={s.dash} aria-label="No entry">&ndash;</span>
 
   return (
     <div className={`screen ${s.screen}`}>
@@ -191,22 +196,22 @@ export default function ClientProfileClient({
         </div>
       </header>
 
-      <div className={s.meta}>
-        <span>Status <b>{label(status)}</b></span>
-        <span>Age <b>{age ?? 'Not set'}</b></span>
-        <span>Height <b>{heightCm !== null ? `${heightCm} cm` : 'Not set'}</b></span>
-        <span>Conditions <b>{conditionNotes?.trim() || 'None reported'}</b></span>
-        <span>
-          Subscription{' '}
+      <div className={s.facts}>
+        <div><small>Status</small><b>{label(status)}</b></div>
+        <div><small>Age</small><b>{age ?? 'Not set'}</b></div>
+        <div><small>Height</small><b>{heightCm !== null ? `${heightCm} cm` : 'Not set'}</b></div>
+        <div><small>Conditions</small><b>{conditionNotes?.trim() || 'None reported'}</b></div>
+        <div>
+          <small>Subscription</small>
           <b className={subscription && subscription.status !== 'active' ? s.badText : ''}>
             {subscription
               ? `${subscription.status === 'active' ? '' : `${label(subscription.status)}, `}${fmtDate(subscription.start_date, true)} to ${fmtDate(subscription.end_date, true)}`
               : 'None'}
           </b>
-        </span>
-        <span>Last log <b>{flashCard?.last_log_at ? fmtDate(flashCard.last_log_at, true) : 'None'}</b></span>
-        <span>Member since <b>{fmtDate(clientCreatedAt, true)}</b></span>
-        <span>{platformUser.email}</span>
+        </div>
+        <div><small>Last log</small><b>{flashCard?.last_log_at ? fmtDate(flashCard.last_log_at, true) : 'None'}</b></div>
+        <div><small>Member since</small><b>{fmtDate(clientCreatedAt, true)}</b></div>
+        <div><small>Email</small><b>{platformUser.email}</b></div>
       </div>
 
       {confirmingDeactivate && (
@@ -219,7 +224,17 @@ export default function ClientProfileClient({
       {actionError && <p className={`bad ${s.confirm}`} role="alert">{actionError}</p>}
 
       <div className={s.grid}>
-        <div className={s.table}>
+        <section className={s.panel}>
+          <div className={s.panelHead}>
+            <h2>Daily log</h2>
+            <span>{days.length} {days.length === 1 ? 'day' : 'days'} shown</span>
+            {hiddenDays > 0 && (
+              <button type="button" className="b" onClick={() => setShowEmpty(v => !v)}>
+                {showEmpty ? 'Hide empty days' : `Show ${hiddenDays} empty ${hiddenDays === 1 ? 'day' : 'days'}`}
+              </button>
+            )}
+          </div>
+          <div className={s.table}>
           {days.length === 0 ? (
             <div className="empty">No logs or meals recorded yet.</div>
           ) : (
@@ -241,16 +256,16 @@ export default function ClientProfileClient({
                   </span>
                   <span className={s.weight}>
                     {thumb(d.log?.weight_photo_key, 'Scale photo')}
-                    {d.log?.weight != null ? d.log.weight.toFixed(1) : <span className="mute">None</span>}
+                    {d.log?.weight != null ? d.log.weight.toFixed(1) : <span className={s.dash} aria-label="None">&ndash;</span>}
                   </span>
-                  <span>{d.log?.steps != null ? d.log.steps.toLocaleString('en') : <span className="mute">None</span>}</span>
+                  <span>{d.log?.steps != null ? d.log.steps.toLocaleString('en') : <span className={s.dash} aria-label="None">&ndash;</span>}</span>
                   {cell(d.date, d.breakfast, 'Breakfast')}
                   {cell(d.date, d.lunch, 'Lunch')}
                   {cell(d.date, d.dinner, 'Dinner')}
                   {d.snacks.length > 0 ? (
                     <div className={s.snacks}>{d.snacks.map(m => meal(d.date, m, `Snack ${m.slot ?? 1}`))}</div>
                   ) : (
-                    <span className="mute">No entry</span>
+                    <span className={s.dash} aria-label="No entry">&ndash;</span>
                   )}
                   {d.log?.questions ? (
                     <button type="button" className={`${s.text} mute`} onClick={() => toggleDay(d.date)} aria-expanded={openDay === d.date}>
@@ -263,7 +278,8 @@ export default function ClientProfileClient({
               ))}
             </>
           )}
-        </div>
+          </div>
+        </section>
 
         <aside className={s.side}>
           <section>
