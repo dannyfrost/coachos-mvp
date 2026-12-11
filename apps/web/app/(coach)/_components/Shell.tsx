@@ -31,10 +31,10 @@ type NavItem = {
 const NAV: NavItem[] = [
   { id: 'dashboard', label: 'Today', href: '/dashboard', Icon: LayoutDashboard },
   { id: 'clients', label: 'Clients', href: '/clients', Icon: Users },
-  { id: 'plans', label: 'Plans', href: '/plans', Icon: FileText },
   { id: 'messages', label: 'Messages', href: '/messages', Icon: MessageSquare },
-  { id: 'reports', label: 'Reports', href: '/reports', Icon: BarChart3 },
   { id: 'alerts', label: 'Alerts', href: '/alerts', Icon: Bell },
+  { id: 'plans', label: 'Plans', href: '/plans', Icon: FileText },
+  { id: 'reports', label: 'Reports', href: '/reports', Icon: BarChart3 },
   { id: 'team', label: 'Team', href: '/team', Icon: UsersRound },
   { id: 'settings', label: 'Settings', href: '/settings', Icon: Settings },
 ]
@@ -223,17 +223,37 @@ export function Shell({
       style={{ display: 'flex', flexDirection: 'column', background: T.surface, fontFamily: font.body }}
     >
       <nav className="topnav" aria-label="Main">
-        <span className="topnav-brand" title={`${workspaceName} · ${coachName}`}><i className="topnav-mark" aria-hidden />CoachOS<small>{workspaceName}</small></span>
-        {NAV.map((item) => (
-          <a key={item.id} href={item.href} aria-current={pathname.startsWith(item.href) ? 'page' : undefined} className={item.id === 'team' ? 'topnav-gap' : undefined}>
-            <item.Icon size={16} strokeWidth={2.2} aria-hidden />
-            {item.label}
-            {item.id === 'messages' && <UnreadBadge n={unread} />}
-          </a>
-        ))}
-        <span className="topnav-sep" aria-hidden />
-        <button type="button" onClick={toggleTheme}>{night ? <Sun size={16} aria-hidden /> : <Moon size={16} aria-hidden />}{night ? 'Day' : 'Night'}</button>
-        <button type="button" onClick={handleSignOut}><LogOut size={16} aria-hidden />Sign out</button>
+        <span className="topnav-brand" title={`${workspaceName} · ${coachName}`}>
+          <i className="topnav-mark" aria-hidden />
+          CoachOS
+        </span>
+        <div className="topnav-links">
+          {NAV.filter((n) => !['team', 'settings'].includes(n.id)).map((item) => (
+            <a key={item.id} href={item.href} aria-current={pathname.startsWith(item.href) ? 'page' : undefined}>
+              <item.Icon size={16} strokeWidth={2.2} aria-hidden />
+              {item.label}
+              {item.id === 'messages' && <UnreadBadge n={unread} />}
+            </a>
+          ))}
+        </div>
+        <div className="topnav-right">
+          {NAV.filter((n) => ['team', 'settings'].includes(n.id)).map((item) => (
+            <a key={item.id} href={item.href} aria-current={pathname.startsWith(item.href) ? 'page' : undefined} title={item.label} aria-label={item.label}>
+              <item.Icon size={17} strokeWidth={2.2} aria-hidden />
+            </a>
+          ))}
+          <button type="button" onClick={toggleTheme} title={night ? 'Day mode' : 'Night mode'} aria-label={night ? 'Day mode' : 'Night mode'}>
+            {night ? <Sun size={17} aria-hidden /> : <Moon size={17} aria-hidden />}
+          </button>
+          <span className="topnav-sep" aria-hidden />
+          <span className="topnav-me" title={`${coachName} · ${workspaceName}`}>
+            <i aria-hidden>{coachName.charAt(0)}</i>
+            <span>{coachName}</span>
+          </span>
+          <button type="button" onClick={handleSignOut} title="Sign out" aria-label="Sign out">
+            <LogOut size={17} aria-hidden />
+          </button>
+        </div>
       </nav>
 
       <nav

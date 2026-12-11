@@ -46,57 +46,76 @@ button, input, select, textarea {
   outline-offset: 2px;
 }
 
-/* Top navigation (>=768px). Phones use the bottom bar. */
+/* Top navigation (>=768px). Phones use the bottom bar. Always dark so it anchors the page in day and night. */
 .topnav {
+  --nav-bg: #0b0f2e;
+  --nav-ink: #f2f4ff;
+  --nav-mute: #9aa0d0;
+  --nav-hi: #1a2050;
   display: flex;
   align-items: center;
-  gap: 4px;
-  height: 52px;
-  padding: 0 24px;
-  border-bottom: 1px solid var(--rule);
+  gap: 8px;
+  height: 56px;
+  padding: 0 20px;
+  background: var(--nav-bg);
+  border-bottom: 3px solid var(--line);
   flex-shrink: 0;
   overflow-x: auto;
 }
 .topnav-brand {
-  margin-right: auto;
-  padding-right: 16px;
-  font-size: 15px;
-  font-weight: 800;
-  font-stretch: 125%;
-  white-space: nowrap;
-}
-.topnav a, .topnav button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 10px;
+  margin-right: 18px;
+  color: var(--nav-ink);
+  font-size: 16px;
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+.topnav-mark {
+  width: 14px;
+  height: 14px;
+  background: #7c8bff;
+  transform: rotate(45deg);
+}
+.topnav-links, .topnav-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   height: 100%;
-  padding: 0 11px;
+}
+.topnav-right { margin-left: auto; }
+.topnav a, .topnav button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 14px;
   border: 0;
-  border-bottom: 3px solid transparent;
+  border-radius: 0;
   background: none;
-  color: var(--mute);
+  color: var(--nav-mute);
   font-size: 14px;
   font-weight: 600;
   text-decoration: none;
   white-space: nowrap;
   cursor: pointer;
 }
-.topnav a:hover, .topnav button:hover, .topnav a[aria-current] {
-  color: var(--ink);
-}
+.topnav-right a, .topnav-right button { padding: 0 10px; }
+.topnav a:hover, .topnav button:hover { color: var(--nav-ink); background: var(--nav-hi); }
 .topnav a[aria-current] {
-  border-bottom-color: var(--line);
-  color: var(--ink);
-  background: var(--hi);
+  color: #fff;
+  background: var(--line);
 }
-.topnav a[aria-current] svg { color: var(--line); }
-.topnav { height: 56px; gap: 2px; }
-.topnav-brand { display: inline-flex; align-items: baseline; gap: 8px; }
-.topnav-brand small { font-size: 11px; font-weight: 600; font-stretch: 100%; color: var(--mute); max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
-.topnav-mark { align-self: center; width: 14px; height: 14px; background: var(--line); border-radius: 2px; transform: rotate(45deg); margin-right: 2px; }
-.topnav-gap { margin-left: 10px; }
-.topnav-sep { width: 1px; height: 22px; margin: 0 8px; background: var(--rule); flex-shrink: 0; }
-.topnav a:hover, .topnav button:hover { background: var(--hi); }
+:root[data-theme='night'] .topnav a[aria-current] { color: #0a0e2a; }
+.topnav a[aria-current]:hover { background: var(--line); }
+.topnav-sep { width: 1px; height: 22px; margin: 0 6px; background: #2a3070; flex-shrink: 0; }
+.topnav-me { display: inline-flex; align-items: center; gap: 8px; margin-right: 4px; color: var(--nav-ink); font-size: 13px; font-weight: 700; white-space: nowrap; }
+.topnav-me i { display: grid; place-items: center; width: 28px; height: 28px; background: #7c8bff; color: #0b0f2e; font-style: normal; font-weight: 800; text-transform: uppercase; }
+.topnav-me span { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
 
 /* Shared screen parts from the mockups. Reuse these on every coach screen. */
 .screen {
